@@ -51,9 +51,9 @@ echo "[o1s] no persistent root found, falling back to USB tarball push"
 mount -t tmpfs -o size=3g,mode=755 tmpfs /newroot || { echo "tmpfs mount failed"; exit 1; }
 echo "waiting for tarball on tcp/2324 (host: cat ArchLinuxARM-aarch64-latest.tar.gz > /dev/tcp/10.21.0.2/2324)"
 while ! ip link show usb0 >/dev/null 2>&1; do sleep 1; done
-nc -l -p 2324 | tar -xzf - -C /newroot
+nc -l -p 2324 </dev/null | tar -xzf - -C /newroot
 echo "extract done, free space:"; df -k /newroot
-[ -e /newroot/etc/os-release ] && [ -e /newroot/usr/lib/systemd/systemd ] || { echo "rootfs incomplete - NOT switching"; exit 1; }
+[ -e /newroot/usr/lib/os-release ] && [ -e /newroot/usr/lib/systemd/systemd ] || { echo "rootfs incomplete - NOT switching"; exit 1; }
 
 R=/newroot
 rm -f $R/etc/systemd/network/20-wired.network
