@@ -1,0 +1,87 @@
+# Runs under busybox sh from init (pid 1 forks it).
+# Boot order on o1s (SM-G991B, userdata = /dev/sda34):
+#   1. Native Linux root directly on /dev/sda34 (ext4) if it contains /sbin/init
+#   2. Loop image /android/linux/rootfs.img on f2fs /dev/sda34 (dual-boot mode)
+#   3. Fallback: receive an Arch Linux ARM tarball on TCP 2324 into tmpfs over USB
+# Log: /rootfs.log (monitor: c /rootfs.log)
+exec >>/rootfs.log 2>&1
+B=/bin/busybox
+$B --install -s /bin
+export PATH=/bin:/sbin
+date -s @@EPOCH@ >/dev/null 2>&1
+echo "o1s rootfs.sh start $(date 2>/dev/null)"
+mkdir -p /dev /android /newroot /tmp
+[ -e /dev/loop-control ] || mount -t devtmpfs devtmpfs /dev 2>/dev/null
+
+ROOTBOOT=0
+i=0; while [ ! -b /dev/sda34 ] && [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done
+
+# 1. Native dedicated Linux root on /dev/sda34 (ext4)
+if [ -b /dev/sda34 ] && mount -t ext4 -o rw,noatime /dev/sda34 /newroot 2>/dev/null; then
+  if [ -e /newroot/sbin/init ] && [ ! -e /newroot/FORCE_PUSH ]; then
+    echo "[o1s] native ext4 root on /dev/sda34"
+    ROOTBOOT=1
+  else
+    umount /newroot 2>/dev/null
+  fi
+fi
+
+# 2. Fallback: dual-boot loop image on f2fs /dev/sda34
+if [ $ROOTBOOT = 0 ] && [ -b /dev/sda34 ] && mount -t f2fs -o rw,noatime /dev/sda34 /android 2>/dev/null; then
+  if [ -f /android/linux/rootfs.img ] && [ ! -e /android/linux/FORCE_PUSH ]; then
+    if mount -t ext4 -o loop,rw /android/linux/rootfs.img /newroot; then
+      if [ -e /newroot/sbin/init ]; then
+        mkdir -p /newroot/mnt/android-data
+        mount --move /android /newroot/mnt/android-data && ROOTBOOT=1
+      fi
+      [ $ROOTBOOT = 1 ] || umount /newroot
+    fi
+  fi
+  [ $ROOTBOOT = 1 ] || umount /android
+fi
+
+if [ $ROOTBOOT = 1 ]; then
+  echo "[o1s] root mounted, creating /go"
+  touch /go
+  exit 0
+fi
+
+# 3. Safe first-boot / recovery: tmpfs rootfs streamed over USB (10.21.0.2:2324)
+echo "[o1s] no persistent root found, falling back to USB tarball push"
+mount -t tmpfs -o size=3g,mode=755 tmpfs /newroot || { echo "tmpfs mount failed"; exit 1; }
+echo "waiting for tarball on tcp/2324 (host: cat ArchLinuxARM-aarch64-latest.tar.gz > /dev/tcp/10.21.0.2/2324)"
+while ! ip link show usb0 >/dev/null 2>&1; do sleep 1; done
+nc -l -p 2324 | tar -xzf - -C /newroot
+echo "extract done, free space:"; df -k /newroot
+[ -e /newroot/etc/os-release ] && [ -e /newroot/usr/lib/systemd/systemd ] || { echo "rootfs incomplete - NOT switching"; exit 1; }
+
+R=/newroot
+rm -f $R/etc/systemd/network/20-wired.network
+mkdir -p $R/etc/systemd/network
+cat > $R/etc/systemd/network/10-usb.network <<NET
+[Match]
+Name=usb0
+
+[Network]
+Address=10.21.0.2/24
+Gateway=10.21.0.1
+DNS=1.1.1.1
+NET
+: > $R/etc/fstab
+mkdir -p $R/etc/systemd/system/getty.target.wants $R/etc/systemd/system/multi-user.target.wants
+ln -sf /usr/lib/systemd/system/serial-getty@.service $R/etc/systemd/system/getty.target.wants/serial-getty@ttyGS0.service
+ln -sf /usr/lib/systemd/system/sshd.service $R/etc/systemd/system/multi-user.target.wants/sshd.service
+ln -sf /usr/lib/systemd/system/systemd-networkd.service $R/etc/systemd/system/multi-user.target.wants/systemd-networkd.service
+mkdir -p $R/etc/ssh/sshd_config.d
+printf 'PermitRootLogin yes\nPasswordAuthentication yes\n' > $R/etc/ssh/sshd_config.d/10-usb.conf
+echo o1s > $R/etc/hostname
+grep -q "^DisableSandbox" $R/etc/pacman.conf || sed -i '/^\[options\]/a DisableSandbox' $R/etc/pacman.conf
+rm -f $R/etc/resolv.conf; echo "nameserver 1.1.1.1" > $R/etc/resolv.conf
+
+# Raise MAX77705 charger input/charge-current limits on attach
+mkdir -p $R/etc/udev/rules.d
+cat > $R/etc/udev/rules.d/99-o1s-fastcharge.rules <<'FC'
+SUBSYSTEM=="power_supply", KERNEL=="max77705-charger", ATTR{status}=="Charging", RUN+="/bin/sh -c \"echo 2000000 > /sys/class/power_supply/max77705-charger/input_current_limit; echo 2000000 > /sys/class/power_supply/max77705-charger/constant_charge_current\""
+FC
+touch /go
+echo "ready: /go created"
