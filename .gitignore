@@ -1,6 +1,7 @@
 # Safety net. This repo must never carry proprietary firmware or personal data.
 # These patterns keep partition dumps, firmware blobs, and stock images out even
 # if one lands in the tree by accident. Do not un-ignore efs/IMEI/firmware.
+.env
 
 # Partition images and stock firmware (efs/sec_efs/cpefs = IMEI, keys, calibration)
 *.img
