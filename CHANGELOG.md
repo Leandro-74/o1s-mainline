@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Native Arch Linux host build script `tools/build.sh` and `rootfs/initramfs.list.in`.
 - Native `ext4` `/dev/sda34` root support alongside `rootfs.img` and `tmpfs` USB push fallback in `rootfs/rootfs.sh.in`.
 - Project documentation (`AGENTS.md`, `docs/INDEX.md`, `docs/ARCHITECTURE.md`, `docs/STATUS.md`) and bilingual README pair (`README.md`, `README.pt-BR.md`).
+- S2MPS23 LDO27 (`tsp_io`, 1.8V) and S2MPS24 LDO21 (`tsp_avdd`, 3.0V) ACPM regulator support for `o1s` touchscreen power.
 
 ### Fixed
 - Fixed busybox `nc` EOF handling (`</dev/null`) and `usr/lib/os-release` symlink check in `rootfs/rootfs.sh.in`.

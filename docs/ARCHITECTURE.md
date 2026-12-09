@@ -21,7 +21,7 @@
 
 ## Key `o1s` vs `t2s` Invariants
 - Display DDIC is `s6e3fab` (`s6e3fab_unbound1_a3_s0`, `1080x2400`).
-- Touchscreen (`slsi,slsi_ts` at `hsi2c_8` `0x48`, `y792_o1.bin`) is powered by S2MPS23 LDO27 (`1.8V`) and LDO21 (`3.0V`), not S2DOS05.
+- Touchscreen (`slsi,slsi_ts` at `hsi2c_8` `0x48`, `y792_o1.bin`) is powered by S2MPS23 LDO27 (`1.8V`, ACPM speedy channel 0, reg `0x5f`) and S2MPS24 LDO21 (`3.0V`, ACPM speedy channel 1, reg `0x54`), not S2DOS05.
 - Battery design capacity is `4000 mAh` (`4000000 uAh`).
 - Haptics uses MAX77705 vibrator rather than Cirrus CS40L25A.
 - Wi-Fi/BT (`BCM4375B1`), UFS (`sda13` boot, `sda34` userdata), memory map, and DisplayPort-out match `t2s`.

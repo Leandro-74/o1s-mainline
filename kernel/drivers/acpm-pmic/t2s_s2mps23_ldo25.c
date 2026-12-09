@@ -114,6 +114,12 @@ static const struct regulator_ops t2s_ldo25_ops = {
 	.get_voltage_sel = t2s_ldo25_get_voltage_sel,
 };
 
+struct t2s_ldo_cfg {
+	u8 ctrl_reg;
+	u32 default_pmic_chan;
+	const struct regulator_desc *desc;
+};
+
 static const struct regulator_desc t2s_ldo26_desc = {
 	.name = "nfc_pvdd",
 	.of_match = "nfc-pvdd",
@@ -138,6 +144,54 @@ static const struct regulator_desc t2s_ldo25_desc = {
 	.enable_time = 1000,
 };
 
+static const struct regulator_desc o1s_s2mps23_ldo27_desc = {
+	.name = "tsp_io",
+	.of_match = "tsp-io",
+	.ops = &t2s_ldo25_ops,
+	.type = REGULATOR_VOLTAGE,
+	.owner = THIS_MODULE,
+	.min_uV = 700000,
+	.uV_step = 25000,
+	.n_voltages = 64,
+	.enable_time = 1000,
+};
+
+static const struct regulator_desc o1s_s2mps24_ldo21_desc = {
+	.name = "tsp_avdd",
+	.of_match = "tsp-avdd",
+	.ops = &t2s_ldo25_ops,
+	.type = REGULATOR_VOLTAGE,
+	.owner = THIS_MODULE,
+	.min_uV = 1800000,
+	.uV_step = 25000,
+	.n_voltages = 64,
+	.enable_time = 1000,
+};
+
+static const struct t2s_ldo_cfg cfg_ldo25 = {
+	.ctrl_reg = 0x5d,
+	.default_pmic_chan = 0,
+	.desc = &t2s_ldo25_desc,
+};
+
+static const struct t2s_ldo_cfg cfg_ldo26 = {
+	.ctrl_reg = 0x5e,
+	.default_pmic_chan = 0,
+	.desc = &t2s_ldo26_desc,
+};
+
+static const struct t2s_ldo_cfg cfg_o1s_ldo27 = {
+	.ctrl_reg = 0x5f,
+	.default_pmic_chan = 0,
+	.desc = &o1s_s2mps23_ldo27_desc,
+};
+
+static const struct t2s_ldo_cfg cfg_o1s_ldo21 = {
+	.ctrl_reg = 0x54,
+	.default_pmic_chan = 1,
+	.desc = &o1s_s2mps24_ldo21_desc,
+};
+
 static int t2s_ldo25_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -145,21 +199,20 @@ static int t2s_ldo25_probe(struct platform_device *pdev)
 	struct t2s_ldo25 *l;
 	struct regulator_config config = { };
 	struct regulator_dev *rdev;
-
 	const struct of_device_id *match;
+	const struct t2s_ldo_cfg *cfg = &cfg_ldo25;
 
 	l = devm_kzalloc(dev, sizeof(*l), GFP_KERNEL);
 	if (!l)
 		return -ENOMEM;
 	match = of_match_node(dev->driver->of_match_table, np);
 	if (match && match->data)
-		l->ctrl_reg = (u8)(uintptr_t)match->data;
-	else
-		l->ctrl_reg = S2MPS23_REG_L25CTRL;
+		cfg = match->data;
 
+	l->ctrl_reg = cfg->ctrl_reg;
 	l->acpm_chan = 2;
 	l->pmic_type = 1;
-	l->pmic_chan = 0;
+	l->pmic_chan = cfg->default_pmic_chan;
 	of_property_read_u32(np, "acpm-channel", &l->acpm_chan);
 	of_property_read_u32(np, "pmic-type", &l->pmic_type);
 	of_property_read_u32(np, "pmic-chan", &l->pmic_chan);
@@ -175,21 +228,22 @@ static int t2s_ldo25_probe(struct platform_device *pdev)
 	config.dev = dev;
 	config.driver_data = l;
 
-	rdev = devm_regulator_register(dev,
-			l->ctrl_reg == 0x5e ? &t2s_ldo26_desc : &t2s_ldo25_desc,
-			&config);
+	rdev = devm_regulator_register(dev, cfg->desc, &config);
 	if (IS_ERR(rdev))
 		return dev_err_probe(dev, PTR_ERR(rdev),
-				     "failed to register LDO25 regulator\n");
+				     "failed to register LDO regulator\n");
 
-	dev_info(dev, "S2MPS23 LDO ctrl=0x%x registered, enabled=%d\n",
-		 l->ctrl_reg, t2s_ldo25_is_enabled(rdev));
+	dev_info(dev, "S2MPS2x LDO (%s) chan=%u ctrl=0x%x registered, enabled=%d\n",
+		 cfg->desc->name, l->pmic_chan, l->ctrl_reg,
+		 t2s_ldo25_is_enabled(rdev));
 	return 0;
 }
 
 static const struct of_device_id t2s_ldo25_of_match[] = {
-	{ .compatible = "t2s,s2mps23-ldo25", .data = (void *)(uintptr_t)0x5d },
-	{ .compatible = "t2s,s2mps23-ldo26", .data = (void *)(uintptr_t)0x5e },
+	{ .compatible = "t2s,s2mps23-ldo25", .data = &cfg_ldo25 },
+	{ .compatible = "t2s,s2mps23-ldo26", .data = &cfg_ldo26 },
+	{ .compatible = "o1s,s2mps23-ldo27", .data = &cfg_o1s_ldo27 },
+	{ .compatible = "o1s,s2mps24-ldo21", .data = &cfg_o1s_ldo21 },
 	{ }
 };
 MODULE_DEVICE_TABLE(of, t2s_ldo25_of_match);

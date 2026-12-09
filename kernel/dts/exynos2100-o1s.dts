@@ -1639,6 +1639,34 @@ tsp_attn_irq: tsp-attn-irq {
 			regulator-boot-on;
 			regulator-always-on;
 		};
+
+		/* o1s: S2MPS23 LDO27 = TSP I/O 1.8 V (stock tsp_io_ldo-supply). */
+		tsp_io: tsp-io {
+			compatible = "o1s,s2mps23-ldo27";
+			acpm-channel = <2>;
+			pmic-type = <1>;
+			pmic-chan = <0>;
+			regulator-name = "tsp_io";
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-ramp-delay = <12000>;
+			regulator-boot-on;
+			regulator-always-on;
+		};
+
+		/* o1s: S2MPS24 LDO21 = TSP AVDD 3.0 V (stock tsp_avdd_ldo-supply). */
+		tsp_avdd: tsp-avdd {
+			compatible = "o1s,s2mps24-ldo21";
+			acpm-channel = <2>;
+			pmic-type = <1>;
+			pmic-chan = <1>;
+			regulator-name = "tsp_avdd";
+			regulator-min-microvolt = <3000000>;
+			regulator-max-microvolt = <3000000>;
+			regulator-ramp-delay = <12000>;
+			regulator-boot-on;
+			regulator-always-on;
+		};
 	};
 
         /* v19: peric0 sysreg. USI SW_CONF for hsi2c8 is at +0x24 ([LIVE] samsung,usi-offset in the stock DT). */
@@ -1853,27 +1881,6 @@ tsp_attn_irq: tsp-attn-irq {
 
 /* v21: MAX77705 PMIC (0x66), charger (0x69), fuel gauge (0x36) on hsi2c_2 (0x10570000) */
 / {
-	/* o1s: TSP power rails live on S2MPS23 LDO27 (1.8V) & LDO21 (3.0V), already
-	 * enabled by S-Boot (regulator-boot-on in live DT). Exposed as fixed boot-on
-	 * regulators so slsi_ts binds cleanly without s2dos05. */
-	tsp_io: regulator-tsp-io {
-		compatible = "regulator-fixed";
-		regulator-name = "tsp_io";
-		regulator-min-microvolt = <1800000>;
-		regulator-max-microvolt = <1800000>;
-		regulator-boot-on;
-		regulator-always-on;
-	};
-
-	tsp_avdd: regulator-tsp-avdd {
-		compatible = "regulator-fixed";
-		regulator-name = "tsp_avdd";
-		regulator-min-microvolt = <3000000>;
-		regulator-max-microvolt = <3000000>;
-		regulator-boot-on;
-		regulator-always-on;
-	};
-
 	battery: battery {
 		compatible = "simple-battery";
 		charge-full-design-microamp-hours = <4000000>;
