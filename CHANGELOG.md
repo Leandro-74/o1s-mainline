@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Documentation of all upstream `t2s-mainline-linux` implementations (`docs/UPSTREAM.md`): fork point, per-subsystem design and caveats, post-fork delta, binary payload provenance, and the phased `o1s` porting plan.
 - Initial Samsung Galaxy S21 (`SM-G991B`, `o1s`) mainline Linux `7.3-rc5` port derived from `t2s-mainline-linux`.
 - Device tree `kernel/dts/exynos2100-o1s.dts` adapted from live `SM-G991B` hardware dumps.
 - Native Arch Linux host build script `tools/build.sh` and `rootfs/initramfs.list.in`.
