@@ -13,7 +13,7 @@ Mainline Linux `7.3.0-rc5+` boots natively on Samsung Galaxy S21 (`SM-G991B`, `o
   - Wi-Fi (`wlp1s0`, BCM4375B1 PCIe Gen1 x1, firmware `18.41.117`) and Bluetooth (`hci0`, BCM4375B1 UART, SEMCO patch) via `o1s-wireless-rebind.service`
   - Battery, USB-PD charging, and MUIC (`max170xx_battery`, `max77705-charger`, `t2s-max77705-muic`)
   - Rear LED torch (`s2mpb02`), power key (`s2mps23`), volume keys (`gpio-keys-polled`), ACPM thermal zones, USB CDC Ethernet + ACM serial
-- **Desktop:** GNOME 51.2 + GDM + NetworkManager (`usb0` kept unmanaged) + BlueZ + PipeWire installed and active.
+- **Desktop:** GNOME 51.2 + GDM + NetworkManager (`usb0` kept unmanaged) + BlueZ + PipeWire installed and active; headless by default (issue #8) — GDM starts only when an external DP monitor is attached.
 
 ## Verification Records
 | System | Commit | Checks Run | Result |
@@ -23,6 +23,7 @@ Mainline Linux `7.3.0-rc5+` boots natively on Samsung Galaxy S21 (`SM-G991B`, `o
 | Windows host (docs only) | `522da0f` | `git diff --check`, internal docs link check, upstream blob/commit comparison for `docs/UPSTREAM.md` | Pass |
 
 ## Next Steps
+- Verify headless mode with a physical DP/HDMI monitor attached (#8): GNOME must come up on the external display with the phone panel dark; DP-out on `o1s` is not yet hardware-confirmed.
 - Phase 1 port from [`UPSTREAM.md`](UPSTREAM.md) section 6 (#5): scanout flip queue + 64-bit DMA mask, Panfrost fdinfo fallback + `gpu-profile`, GPU 600 MHz report clock, ZRAM; rebuild also lands the DWC3 quirks (#3) for hub retest.
 - Phase 2 port (`UPSTREAM.md` 3.7, #6): ACPM cpufreq as a recompiled module, `live_dvfs=0` first, fixed frequencies only.
 - Script the `o1s-wireless-rebind.service` and `10-unmanage-usb0.conf` provisioning into `rootfs/rootfs.sh.in`, and install the cpufreq module/ZRAM units on existing installs (#7).

@@ -7,6 +7,7 @@
    - Native `ext4` root directly on `/dev/sda34`
    - Dual-boot loop image `/android/linux/rootfs.img` on `f2fs` `/dev/sda34`
    - Safe recovery fallback: `tmpfs` tarball streamed over TCP port `2324`
+4. Headless by default: the internal panel is blanked in the initramfs and the default target is `multi-user.target` (SSH only). The `o1s-headless-display` watcher (`rootfs/rootfs.sh.in`, `tools/install-headless.sh`) starts GDM with autologin only when an external USB-C DP monitor with EDID is attached, using a generated `/etc/xdg/monitors.xml` that disables the internal `DSI-1`; on disconnect it stops GDM again.
 
 ## Repository Layout
 - `bootloader/` — AArch64 boot stub (`stub.S`, `stub.c`, `stub.ld`) and Android boot image packer (`pack.py`).
