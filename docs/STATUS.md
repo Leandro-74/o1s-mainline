@@ -20,11 +20,12 @@ Mainline Linux `7.3.0-rc5+` boots natively on Samsung Galaxy S21 (`SM-G991B`, `o
 | --- | --- | --- | --- |
 | Arch Linux (`x86_64`) host | `265474a` | `bash -n tools/build.sh`, `python3 -m py_compile bootloader/pack.py`, kernel `Image`, `exynos2100-o1s.dtb`, `boot-o1s-mainline.img` | Pass |
 | Galaxy S21 (`SM-G991B`, `aarch64`) | `265474a` | Native UFS `/dev/sda34` boot, touchscreen (`sec_touchscreen`), Wi-Fi (`wlp1s0`), Bluetooth (`hci0`), GDM/GNOME active | Pass |
+| Windows host (docs only) | `522da0f` | `git diff --check`, internal docs link check, upstream blob/commit comparison for `docs/UPSTREAM.md` | Pass |
 
 ## Next Steps
-- Phase 1 port from [`UPSTREAM.md`](UPSTREAM.md) section 6: scanout flip queue + 64-bit DMA mask, Panfrost fdinfo fallback + `gpu-profile`, GPU 600 MHz report clock, ZRAM; rebuild also lands the DWC3 quirks (#3) for hub retest.
-- Phase 2 port (`UPSTREAM.md` 3.7): ACPM cpufreq as a recompiled module, `live_dvfs=0` first, fixed frequencies only.
-- Script the `o1s-wireless-rebind.service` and `10-unmanage-usb0.conf` provisioning into `rootfs/rootfs.sh.in`, and install the cpufreq module/ZRAM units on existing installs (follow-up issues).
+- Phase 1 port from [`UPSTREAM.md`](UPSTREAM.md) section 6 (#5): scanout flip queue + 64-bit DMA mask, Panfrost fdinfo fallback + `gpu-profile`, GPU 600 MHz report clock, ZRAM; rebuild also lands the DWC3 quirks (#3) for hub retest.
+- Phase 2 port (`UPSTREAM.md` 3.7, #6): ACPM cpufreq as a recompiled module, `live_dvfs=0` first, fixed frequencies only.
+- Script the `o1s-wireless-rebind.service` and `10-unmanage-usb0.conf` provisioning into `rootfs/rootfs.sh.in`, and install the cpufreq module/ZRAM units on existing installs (#7).
 
 ## Blockers
 - Stock Samsung EL2 hypervisor reserves ~1.42 GiB RAM (`el2_earlymem`) and prevents KVM (containers via namespaces/cgroups work).
