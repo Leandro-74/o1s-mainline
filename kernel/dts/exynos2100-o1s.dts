@@ -559,6 +559,10 @@ reserved-memory {
 		snps,dis_u2_susphy_quirk;
 		snps,dis_u3_susphy_quirk;
 		snps,dis-u1-u2-quirk;
+		snps,quirk-frame-length-adjustment = <0x20>;
+		snps,u1u2_exitfail_quirk;
+		snps,ux_exit_in_px_quirk;
+		snps,elastic_buf_mode_quirk;
 	};
 
 

@@ -175,6 +175,7 @@ cd "$ROOT"
 grep -aq 'samsung,o1s' "$DTB" || { echo "FATAL: samsung,o1s missing from $DTB"; exit 1; }
 grep -aq 'y792_o1.bin' "$DTB" || { echo "FATAL: y792_o1.bin missing from $DTB"; exit 1; }
 grep -aq 't2s,s6e3fab-backlight' "$DTB" || { echo "FATAL: s6e3fab-backlight missing from $DTB"; exit 1; }
+grep -aq 'snps,quirk-frame-length-adjustment' "$DTB" || { echo "FATAL: DWC3 frame-length quirk missing from $DTB"; exit 1; }
 grep -aq 'PSCI CPU_OFF returned' artifacts/Image || { echo "FATAL: cpu_die() park patch missing"; exit 1; }
 
 # 12. Pack boot image with s21stub

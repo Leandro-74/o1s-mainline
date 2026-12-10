@@ -17,3 +17,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Fixed busybox `nc` EOF handling (`</dev/null`) and `usr/lib/os-release` symlink check in `rootfs/rootfs.sh.in`.
+- Added stock Exynos 2100 DWC3 quirks (`snps,quirk-frame-length-adjustment = <0x20>`) to `kernel/dts/exynos2100-o1s.dts` for USB 2.0 hub stability.
