@@ -100,6 +100,7 @@ cp ../kernel/drivers/regulator-s2dos05/t2s_s2dos05.c drivers/regulator/t2s_s2dos
 cp ../kernel/drivers/s2mpb02-flash/t2s_s2mpb02_torch.c drivers/leds/t2s_s2mpb02_torch.c
 cp ../kernel/drivers/dp-out/t2s_dp_probe.c drivers/gpu/drm/t2s_dp_probe.c
 cp ../kernel/drivers/cpufreq/t2s_acpm_cpufreq.c drivers/cpufreq/t2s_acpm_cpufreq.c
+cp ../kernel/drivers/clk/clk-t2s-acpm-gpu.c drivers/clk/clk-t2s-acpm-gpu.c
 cp ../kernel/drivers/max77705-muic/t2s_max77705_muic.c drivers/soc/samsung/t2s_max77705_muic.c
 
 grep -q T2S_CS40L2X drivers/input/misc/Kconfig || printf 'config T2S_CS40L2X\n\tbool "t2s cs40l2x deps"\n\tselect FW_LOADER\n\tselect FW_CS_DSP\n' >> drivers/input/misc/Kconfig
@@ -117,6 +118,8 @@ grep -q t2s_max77705_muic drivers/soc/samsung/Makefile || echo "obj-y += t2s_max
 grep -q t2s_acpm_peek drivers/firmware/Makefile || echo "obj-y += t2s_acpm_peek.o" >> drivers/firmware/Makefile
 grep -q t2s_usbphy drivers/phy/Makefile || echo 'obj-$(CONFIG_GENERIC_PHY) += t2s_usbphy.o' >> drivers/phy/Makefile
 grep -q t2s_fmp drivers/firmware/Makefile || echo "obj-y += t2s_fmp.o" >> drivers/firmware/Makefile
+grep -q CLK_T2S_ACPM_GPU drivers/clk/Kconfig || printf 'config CLK_T2S_ACPM_GPU\n\ttristate "Exynos2100 GPU clock via ACPM DVFS (t2s)"\n\tdepends on COMMON_CLK\n' >> drivers/clk/Kconfig
+grep -q clk-t2s-acpm-gpu drivers/clk/Makefile || echo 'obj-$(CONFIG_CLK_T2S_ACPM_GPU) += clk-t2s-acpm-gpu.o' >> drivers/clk/Makefile
 
 # 9. Configure kernel
 echo "== Configuring kernel"
@@ -164,6 +167,7 @@ mv -f ../artifacts/Image.tmp ../artifacts/Image
 
 "${M[@]}" -j"$(nproc)" modules
 [ -f drivers/cpufreq/t2s_acpm_cpufreq.ko ] && cp drivers/cpufreq/t2s_acpm_cpufreq.ko ../artifacts/
+[ -f drivers/clk/clk-t2s-acpm-gpu.ko ] && cp drivers/clk/clk-t2s-acpm-gpu.ko ../artifacts/
 
 echo "== Building DTB ($DTB)"
 gcc -E -nostdinc -undef -x assembler-with-cpp -I include -I scripts/dtc/include-prefixes \
