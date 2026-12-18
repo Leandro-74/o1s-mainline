@@ -119234,10 +119234,13 @@ new file mode 100644
 index 000000000..ef21037a2
 --- /dev/null
 +++ b/drivers/soc/samsung/exynos-s2mpu.c
-@@ -0,0 +1,592 @@
+@@ -0,0 +1,636 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/* Minimal port of vendor exynos-s2mpu.c: FW verify + stage2 AP request */
 +#include <linux/module.h>
++#include <linux/gpio.h>
++#include <linux/gpio/consumer.h>
++#include <linux/interrupt.h>
 +#include <linux/sizes.h>
 +#include <linux/init.h>
 +#include <linux/of.h>
@@ -119495,6 +119498,20 @@ index 000000000..ef21037a2
 +	}
 +}
 +
++/* NFC OSC clock follows chip clk_req (stock pn547_wake_irq_handler):
++ * always-on CLKOUT1 leaves SN110U RF PLL unlocked (NTF 0x121 spam
++ * during discovery). ENABLE bit0 is active-low (0=on). */
++static struct regmap *t2s_pmu_map;
++static struct gpio_desc *t2s_clk_req_desc;
++
++static irqreturn_t t2s_clk_req_thread(int irq, void *data)
++{
++	int level = gpiod_get_value(t2s_clk_req_desc);
++
++	regmap_update_bits(t2s_pmu_map, 0xa0c, 1, level ? 0 : 1);
++	return IRQ_HANDLED;
++}
++
 +static int __init t2s_s2mpu_open_regions(void)
 +{
 +	struct device_node *np = of_find_node_with_property(NULL, "t2s,open-subsys");
@@ -119684,6 +119701,33 @@ index 000000000..ef21037a2
 +								   (0x3f << 8) | 1, 0);
 +						regmap_read(pmu, 0xa0c, &v);
 +						pr_info("t2s-s2mpu: CLKOUT1 after=0x%x (OSC_NFC on)\n", v);
++						{
++							struct gpio_desc *clkreq;
++
++							t2s_pmu_map = pmu;
++							clkreq = fwnode_gpiod_get_index(of_fwnode_handle(np),
++								"nfc-clk-req", 0,
++								GPIOD_IN, "nfc-clk-req");
++							if (!IS_ERR(clkreq)) {
++								int level = gpiod_get_value(clkreq);
++
++								t2s_clk_req_desc = clkreq;
++								regmap_update_bits(pmu, 0xa0c, 1,
++										   level ? 0 : 1);
++								pr_info("t2s-s2mpu: NFC clk_req=%d CLKOUT1 %s\n",
++									level, level ? "on" : "off");
++								if (request_threaded_irq(gpiod_to_irq(clkreq),
++											 NULL,
++											 t2s_clk_req_thread,
++											 IRQF_TRIGGER_RISING |
++											 IRQF_TRIGGER_FALLING |
++											 IRQF_ONESHOT,
++											 "nfc-clk-req", NULL))
++									pr_err("t2s-s2mpu: clk_req irq failed (level-triggered state kept)\n");
++							} else {
++								pr_err("t2s-s2mpu: clk_req gpio missing, CLKOUT1 stays on\n");
++							}
++						}
 +					} else {
 +						pr_err("t2s-s2mpu: PMU syscon regmap failed\n");
 +					}
