@@ -82,6 +82,10 @@ for p in ../kernel/patches/*.patch; do
     echo "  skipped (already applied or conflicts): $(basename "$p")"
   fi
 done
+# Hard asserts for the audio codec patches: the loop above silently skips
+# conflicts, which would otherwise ship muted amps unnoticed (#11).
+grep -q SNDRV_PCM_FMTBIT_S32_LE sound/soc/codecs/cs35l41.h || { echo "FATAL: 0006 cs35l41 S32_LE patch not applied"; exit 1; }
+grep -q 'min(asp_wl, 24U)' sound/soc/codecs/cs35l41.c || { echo "FATAL: 0007 cs35l41 RXWL clamp not applied"; exit 1; }
 
 # 8. Copy custom drivers into linux/
 echo "== Copying custom drivers"
@@ -105,6 +109,15 @@ cp ../kernel/drivers/cpufreq/t2s_acpm_cpufreq.c drivers/cpufreq/t2s_acpm_cpufreq
 grep -q T2S_SETTLE_US drivers/cpufreq/t2s_acpm_cpufreq.c || { echo "FATAL: cpufreq v4 driver not installed (settle discipline missing)"; exit 1; }
 if grep -q want_khz drivers/cpufreq/t2s_acpm_cpufreq.c; then echo "FATAL: stale step-worker cpufreq driver installed"; exit 1; fi
 cp ../kernel/drivers/clk/clk-t2s-acpm-gpu.c drivers/clk/clk-t2s-acpm-gpu.c
+cp ../kernel/drivers/abox2100/exynos2100_abox_rproc.c drivers/remoteproc/exynos2100_abox_rproc.c
+cp ../kernel/drivers/abox2100/exynos2100_abox.h include/linux/remoteproc/exynos2100_abox.h
+cp ../kernel/drivers/abox2100/exynos2100-abox2-core.c sound/soc/samsung/exynos2100-abox2-core.c
+cp ../kernel/drivers/abox2100/exynos2100-abox2-pcm.c sound/soc/samsung/exynos2100-abox2-pcm.c
+cp ../kernel/drivers/abox2100/exynos2100-abox2-uaif.c sound/soc/samsung/exynos2100-abox2-uaif.c
+cp ../kernel/drivers/abox2100/exynos2100-abox2.h sound/soc/samsung/exynos2100-abox2.h
+cp ../kernel/drivers/abox2100/exynos2100-abox2-reg.h sound/soc/samsung/exynos2100-abox2-reg.h
+cp ../kernel/drivers/sound/exynos2100-vts-slif.c sound/soc/samsung/exynos2100-vts-slif.c
+cp ../kernel/drivers/sound/t2s-audio-machine.c sound/soc/samsung/t2s-audio-machine.c
 cp ../kernel/drivers/max77705-muic/t2s_max77705_muic.c drivers/soc/samsung/t2s_max77705_muic.c
 
 grep -q T2S_CS40L2X drivers/input/misc/Kconfig || printf 'config T2S_CS40L2X\n\tbool "t2s cs40l2x deps"\n\tselect FW_LOADER\n\tselect FW_CS_DSP\n' >> drivers/input/misc/Kconfig
@@ -124,6 +137,10 @@ grep -q t2s_usbphy drivers/phy/Makefile || echo 'obj-$(CONFIG_GENERIC_PHY) += t2
 grep -q t2s_fmp drivers/firmware/Makefile || echo "obj-y += t2s_fmp.o" >> drivers/firmware/Makefile
 grep -q CLK_T2S_ACPM_GPU drivers/clk/Kconfig || printf 'config CLK_T2S_ACPM_GPU\n\ttristate "Exynos2100 GPU clock via ACPM DVFS (t2s)"\n\tdepends on COMMON_CLK\n' >> drivers/clk/Kconfig
 grep -q clk-t2s-acpm-gpu drivers/clk/Makefile || echo 'obj-$(CONFIG_CLK_T2S_ACPM_GPU) += clk-t2s-acpm-gpu.o' >> drivers/clk/Makefile
+grep -q EXYNOS2100_VTS_SLIF sound/soc/samsung/Kconfig || printf 'config SND_SOC_SAMSUNG_EXYNOS2100_VTS_SLIF\n\ttristate "Samsung Exynos2100 VTS serial LIF (DMIC to ABOX)"\n\tdepends on SND_SOC_SAMSUNG\n' >> sound/soc/samsung/Kconfig
+grep -q exynos2100-vts-slif sound/soc/samsung/Makefile || echo 'obj-$(CONFIG_SND_SOC_SAMSUNG_EXYNOS2100_VTS_SLIF) += exynos2100-vts-slif.o' >> sound/soc/samsung/Makefile
+grep -q SND_SOC_SAMSUNG_T2S_AUDIO sound/soc/samsung/Kconfig || printf 'config SND_SOC_SAMSUNG_T2S_AUDIO\n\ttristate "Samsung Galaxy S21+ sound card (t2s-audio)"\n\tdepends on SND_SOC_SAMSUNG\n' >> sound/soc/samsung/Kconfig
+grep -q t2s-audio-machine sound/soc/samsung/Makefile || echo 'obj-$(CONFIG_SND_SOC_SAMSUNG_T2S_AUDIO) += t2s-audio-machine.o' >> sound/soc/samsung/Makefile
 
 # 9. Configure kernel
 echo "== Configuring kernel"
@@ -156,7 +173,8 @@ scripts/kconfig/merge_config.sh -m .config \
   ../kernel/config/t2s-nfc.fragment \
   ../kernel/config/t2s-thermal.fragment \
   ../kernel/config/t2s-perf.fragment \
-  ../kernel/config/t2s-dvfs.fragment
+  ../kernel/config/t2s-dvfs.fragment \
+  ../kernel/config/t2s-abox2100.fragment
 "${M[@]}" olddefconfig
 
 for k in DRM DRM_PANFROST DRM_EXYNOS2100_SCANOUT DRM_UDL EXYNOS_IOMMU; do
@@ -167,6 +185,12 @@ for k in CPU_FREQ CPU_FREQ_GOV_SCHEDUTIL CPU_FREQ_DEFAULT_GOV_SCHEDUTIL CPU_FREQ
 done
 grep -qE "^CONFIG_CLK_T2S_ACPM_GPU=[ym]$" .config || { echo "FATAL: CONFIG_CLK_T2S_ACPM_GPU not enabled"; exit 1; }
 grep -qE "^CONFIG_DEVFREQ_GOV_USERSPACE=y" .config || { echo "FATAL: CONFIG_DEVFREQ_GOV_USERSPACE not enabled"; exit 1; }
+grep -qE "^CONFIG_REMOTEPROC=y" .config || { echo "FATAL: CONFIG_REMOTEPROC not enabled"; exit 1; }
+for k in EXYNOS2100_ABOX_REMOTEPROC SND_SOC_EXYNOS2100_ABOX2 SND_SOC_SAMSUNG_EXYNOS2100_VTS_SLIF SND_SOC_SAMSUNG_T2S_AUDIO; do
+  grep -qE "^CONFIG_${k}=m$" .config || { echo "FATAL: CONFIG_${k} not a module"; exit 1; }
+done
+if grep -qE "^CONFIG_SND_SOC_SAMSUNG_ABOX=[ym]$" .config; then echo "FATAL: vendor ABOX still enabled (stage 0 of #11)"; exit 1; fi
+if grep -qE "^CONFIG_SND_SOC_EXYNOS2100_MADERA=[ym]$" .config; then echo "FATAL: vendor Madera still enabled (stage 0 of #11)"; exit 1; fi
 
 # 10. Compile Image, modules, and o1s DTB
 echo "== Building Image ($(nproc) jobs)"
@@ -178,6 +202,10 @@ mv -f ../artifacts/Image.tmp ../artifacts/Image
 "${M[@]}" -j"$(nproc)" modules
 [ -f drivers/cpufreq/t2s_acpm_cpufreq.ko ] && cp drivers/cpufreq/t2s_acpm_cpufreq.ko ../artifacts/
 [ -f drivers/clk/clk-t2s-acpm-gpu.ko ] && cp drivers/clk/clk-t2s-acpm-gpu.ko ../artifacts/
+[ -f drivers/remoteproc/exynos2100_abox_rproc.ko ] && cp drivers/remoteproc/exynos2100_abox_rproc.ko ../artifacts/
+[ -f sound/soc/samsung/snd-soc-exynos2100-abox2.ko ] && cp sound/soc/samsung/snd-soc-exynos2100-abox2.ko ../artifacts/
+[ -f sound/soc/samsung/exynos2100-vts-slif.ko ] && cp sound/soc/samsung/exynos2100-vts-slif.ko ../artifacts/
+[ -f sound/soc/samsung/t2s-audio-machine.ko ] && cp sound/soc/samsung/t2s-audio-machine.ko ../artifacts/
 
 echo "== Building DTB ($DTB)"
 gcc -E -nostdinc -undef -x assembler-with-cpp -I include -I scripts/dtc/include-prefixes \
