@@ -1,8 +1,11 @@
-# v124: CPUFreq retry (t2s_acpm_cpufreq, ACPM DVFS ch5). Defensive first
-# bring-up: ondemand default (NOT performance - v100 pinned max clocks
-# at boot and died ~6 s in), driver clamps policy->max to boot OPPs.
+# CPUFreq v4 (t2s_acpm_cpufreq, ACPM DVFS ch5): synchronous transitions
+# (one request under mutex, 5 ms settle, cmd[3]=0 via patch 0008) with
+# schedutil as the shipped default governor (issue #6). The earlier
+# transition-corruption root cause was the v2/v3 step-worker pipelining
+# requests during FW ramps, not dynamic governors themselves.
 # Built as a MODULE (obj-m) and loaded from systemd like z3s: built-in
-# registration hung boot at 0.4s across three attempts.
+# registration hung boot at 0.4s across three attempts. First boot runs
+# display-only (live_dvfs=0); see t2s-cpufreq.service in rootfs.sh.in.
 CONFIG_MODULES=y
 CONFIG_CPU_FREQ=y
 # CONFIG_MODULES=y flips tristates to =m by default; these must stay
@@ -11,8 +14,11 @@ CONFIG_EXYNOS_PM_QOS=y
 CONFIG_EXYNOS_PMU_IF=y
 CONFIG_GPIO_SHARED_PROXY=y
 CONFIG_CPU_FREQ_STAT=y
-CONFIG_CPU_FREQ_DEFAULT_GOV_ONDEMAND=y
-# GPU devfreq via ACPM clock provider (issue #5); governor lines for CPU
-# dynamic governors come with Phase 2 (#6).
+CONFIG_CPU_FREQ_GOV_USERSPACE=y
+CONFIG_CPU_FREQ_GOV_ONDEMAND=y
+CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y
+CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y
+CONFIG_MODULE_UNLOAD=y
+# GPU devfreq via ACPM clock provider (issue #5).
 CONFIG_CLK_T2S_ACPM_GPU=m
 CONFIG_DEVFREQ_GOV_USERSPACE=y
