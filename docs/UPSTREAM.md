@@ -5,14 +5,18 @@ the Galaxy S21+ (`SM-G996B`, Exynos 2100) project this fork is derived from:
 what each implementation is, how it is implemented, its caveats, and what can be
 ported or improved on `o1s` (`SM-G991B`).
 
-Snapshot: upstream `HEAD` is `f473778` (2026-12-10). This fork's last synced
-upstream commit is `5fe7ec5d` (2026-12-09, "DP-out live updates + panel 120Hz
-regression fixed"); our `kernel/patches/0100-t2s-intree.patch` is byte-identical
-to that commit's blob. Everything upstream since (`5fe7ec5d..HEAD`, 22 commits)
-is the delta analysed in section 3; everything before it is the inherited
-baseline in section 2. Device-state claims about `o1s` were measured on the
-hardware on 2026-12-10 (kernel `7.3.0-rc5+ #3`, built 2026-12-09 19:53 -03,
-Arch Linux ARM, GNOME 51.2, Mesa 26.3.1).
+Snapshot: upstream `HEAD` is `9fa628b` (2026-12-17), 62 commits past release
+tag `v126` (`d95910a`, 2026-12-14); no `v127` exists. This fork's last synced
+upstream commit is still `5fe7ec5d` (2026-12-09, "DP-out live updates + panel
+120Hz regression fixed"); our `kernel/patches/0100-t2s-intree.patch` is
+byte-identical to that commit's blob. Sections 2 and 3 cover the delta through
+`f473778` (2026-12-10 snapshot, 22 commits since the fork point); sections
+3.11-3.15 cover `f473778..HEAD` (68 commits, refreshed 2026-12-17). Upstream
+README/`PROJECT_STATUS.md` lag the code (they still describe ondemand/585 MHz
+where HEAD ships schedutil/767 MHz) — trust the code over those docs.
+Device-state claims about `o1s` were measured on the hardware on 2026-12-10
+(kernel `7.3.0-rc5+ #3`, built 2026-12-09 19:53 -03, Arch Linux ARM, GNOME
+51.2, Mesa 26.3.1).
 
 Dispositions used below: **already here** (in our tree), **port** (apply as-is,
 modulo `o1s` DTS differences), **adapt** (needs `o1s`-specific work), **skip**
@@ -27,8 +31,8 @@ Safety invariant, unchanged: only the `boot` partition is ever written. See
 | --- | --- |
 | Upstream base pinned in `tools/build.sh` | mainline `e767a4ea70a3992c37ed604157d32f0dfbf9b1e3` (`7.3-rc5`) |
 | Fork point | upstream `5fe7ec5d`, 2026-12-09 19:12 UTC (93rd of 115 commits) |
-| Upstream HEAD analysed | `f473778`, 2026-12-10 13:00 UTC |
-| Delta since fork point | 22 commits, 21 files, +775/-86 lines (plus 3 binary payloads) |
+| Upstream HEAD analysed | `9fa628b`, 2026-12-17 (previous snapshot: `f473778`, 2026-12-10) |
+| Delta since fork point | 90 commits, 172 files, +96,978/-54,212 lines (plus ~32 MB of binary payloads, section 4); since the previous snapshot: 68 commits, 160 files, +96,239/-54,162 |
 | Identical files at HEAD | `bootloader/*`, most `kernel/config/*`, most `kernel/drivers/*`, patches `0001`-`0005`, `rootfs/init.c`, `tools/flash.sh` |
 | Intentional `o1s` divergences | DTS (panel rails, battery, haptics), `tools/build.sh` asserts, `rootfs/rootfs.sh.in` native-ext4 boot, docs/README |
 
@@ -38,7 +42,7 @@ that of `5fe7ec5d`. Two files match older upstream states: `t2s-dvfs.fragment`
 and the cpufreq driver (both at `f267dc03`, 2026-12-07), which is consistent
 with the fork having taken the cpufreq retry as-is before the v2 rework.
 
-### 1.1 Post-fork commit inventory (all 22)
+### 1.1 Post-fork commit inventory (2026-12-10 snapshot, 22 commits)
 
 | Commit | Date (UTC) | Subject | Subsystem | Disposition |
 | --- | --- | --- | --- | --- |
@@ -65,10 +69,24 @@ with the fork having taken the cpufreq retry as-is before the v2 rework.
 | `f166eeb` | 2026-12-10 12:46 | NFC: clk_req-following CLKOUT1 gate in s2mpu (stock behavior, PLL still unlocked) | NFC | experimental |
 | `f473778` | 2026-12-10 13:00 | NFC: session-gated pvdd + FW_CFG clk_type=0 (PLL still unlocked, parked) | NFC | experimental |
 
-Release state: upstream tag `v125` ("CPU DVFS boost, panel flicker fix, GPU
-accel bundled", 2026-12-10) ships `bootlinux.img` (64 MiB, partition-sized)
-plus a `.sha256` file. Its README says `fastboot flash boot`; on Samsung
-hardware the supported paths here remain Heimdall/`dd` to `boot` only.
+### 1.2 Post-snapshot inventory (`f473778..HEAD`, grouped; detail in 3.11-3.15)
+
+| Thread (commits) | Subsystem | Disposition |
+| --- | --- | --- |
+| Audio: `f20209e`, `f7504ef`, `fd36938`, `379fdad`, `d95910a`, `8138ade` | ABOX bypass/runner abandoned; AP-direct `RDMA8->SIFS1` speakers working, mic parked | **adapt** staged, issue #11; bypass/injection **skip** |
+| Perf: `c7e0a9d`, `4a777c0`, `932ac4e`, `aa248a3`, `8c799a8`, `1286885`, `83eb4c7`, `698b337`, `acefa6c`, `83da70c` | DVFS v4 synchronous, schedutil restored, GPU ACPM devfreq pin 767 MHz, scanout list queue, PSCI cpuidle | **adapt**, issues #5/#6 revised; cpuidle optional hunks only |
+| NFC: `2fb28ef`, `47c63c9`, `4e1fe93`, `6264e5c`, `6cdd9c1`, `7cd1527` | PN547 tag detection working end-to-end + Python userspace | **adapt**, issue #12 |
+| TEE/fingerprint: `53b142f`..`bde9138`, `7e25877`..`106e722` | tzdev handshake works; fingerprint parked at EL3 ACSD gate / TZASC-guarded SPI2 | **experimental / skip**; proprietary payloads never vendored |
+| Camera: `83da70c`, `98d7389`, `4230b4a`, `392a24b`, `544bb44`, `bc23031`, `38b45ed`, `72130b4`, `7a30788`, `a7fabf6`, `dd1f69c` | CMGP/USI experiments hang boot, then fully reverted to v113 baseline | **skip** (absent at HEAD) |
+| Poweroff/charger: `4969499`, `20aa4e8`, `e82adef` | Stay-off poweroff hardware-verified; charger-boot analysis docs-only; charge-menu reverted | **port** poweroff, issue #10; rest skip |
+| Safety docs: `ae9e0d6`, `d4dc272` | `PARTITIONS.md` NEVER-TOUCH map (t2s LUN numbering) | **adapt rules only**, never copy the map |
+| Modem: `abd2c8a`, `6c3e6d1`, `ba5dbc1`, `e52c46d`, `7a0c9f4`, `9fa628b` | CP boot flow documented M0-M2; SMC reachable; no driver in repo | **experimental, docs-only** |
+| Tree sync/hygiene: `f20209e`, `c619f31` | DP pitch fix, MUIC PDO fast-charge, PL330 wrapper, `0100 -text` CRLF fix | **port** `.gitattributes` (#10); DP pitch deferred to #8; MUIC PDO generic candidate |
+
+Release state: upstream tag `v126` ("both speakers + DVFS", 2026-12-14) is
+the last release; HEAD is 62 commits past it with no `v127` tag. The `v125`
+notes above (bootlinux.img, Heimdall/`dd` to `boot` only) still describe the
+flashing paths supported here.
 
 ## 2. Inherited baseline (already in `o1s`)
 
@@ -159,7 +177,8 @@ and stub probes — that annotation discipline is itself worth keeping.
   nobody has modelled it. Do not re-add.
 - **`o1s` status:** panel `connected`/`enabled` at `1080x2400`, backlight
   live. The flip-event bug fixed upstream after our fork point (3.1) is
-  present in our driver verbatim.
+  present in our driver verbatim, and we have neither the v1 nor the later
+  v2 list queue (3.12) — port target for issue #5.
 
 ### 2.5 DisplayPort-out
 
@@ -191,8 +210,9 @@ and stub probes — that annotation discipline is itself worth keeping.
 - **Kernel:** Panfrost in-tree patches in `0100` (`panfrost_features.h`,
   `_gem.c`, `_gpu.c`, `_issues.h`, `_job.c`) teach the driver the
   Exynos 2100 Mali-G78 (`GPU_PROD_ID 0x9202`). There is no `mali-supply`
-  regulator and no OPP table in the DTS, so Panfrost runs on a dummy
-  regulator and the fixed-clock stub (400 MHz in our tree); no devfreq.
+  regulator, so Panfrost runs on a dummy regulator against the fixed-clock
+  stub (400 MHz in our tree); no devfreq in our tree. Upstream has since
+  added a real ACPM clock provider + OPP devfreq (stub unused) — see 3.12.
 - **Mesa model patch:** `mesa/patch_mesa_g78.py` inserts
   `VALHALL_MODEL(PAN_PROD_ID(9,2,2), 0, "G78", "G77", ...)` before the unique
   G610 anchor in `pan_model.c` (developed against Mesa 26.2.4). Tilebuffer
@@ -321,6 +341,10 @@ inherited state, included because `o1s` inherits the driver verbatim.
   SoC). Resting builds upstream: v109 (stable, DSP faults) or v116 (alive
   but C2C-deadlocked, silent).
 - **Workaround that works:** Bluetooth A2DP out (2.9) and USB audio (2.11).
+- **Post-snapshot breakthrough (2026-12-14, see 3.11):** upstream abandoned
+  the vendor DSP path for an AP-direct firmware-less route and got both
+  onboard speakers working on `t2s`. The DSP-fault narrative above is now
+  historical; the `o1s` port is issue #11.
 - **`o1s` status:** `abox_tplg.bin` absent from the image → probe retries in
   a loop (511 kernel messages in one boot), `snd_soc_register_card` deadlocks
   between two kworkers (hung-task reports at 30 s/61 s), and PipeWire exposes
@@ -334,7 +358,9 @@ inherited state, included because `o1s` inherits the driver verbatim.
   LDO25 (`vdd_mcu_1p8`); SSP core + BBD patch loader vendored in `0100`
   (`drivers/sensorhub/brcm/`); accel/gyro/light IIO channels exist.
 - **Baseline limit:** the BBD application patch download was not implemented,
-  so no samples flow. Section 3.8 is the post-fork attempt to close this.
+  so no samples flow. Section 3.8 is the post-fork attempt to close this; no
+  further sensorhub progress landed after the 2026-12-10 snapshot (only the
+  PL330 AXI-wrapper support inside the regenerated `0100`, `f20209e`).
 
 ### 2.14 NFC baseline
 
@@ -348,6 +374,8 @@ inherited state, included because `o1s` inherits the driver verbatim.
 - **Baseline limit:** RF PLL never locks (NTF `0x121`), tag detection
   unconfirmed; needs a userspace stack (neard) for reads; eSE/card
   emulation not expected. Section 3.9 is the post-fork sequencing work.
+  **Update (2026-12-15):** upstream fixed both the `-121` probe failure and
+  the PLL lock, with tag reads verified — see section 3.13; port is issue #12.
 
 ### 2.15 Initramfs and rootfs provisioning (baseline)
 
@@ -494,6 +522,14 @@ inherited state, included because `o1s` inherits the driver verbatim.
 
 ### 3.7 CPU DVFS: `t2s_acpm_cpufreq` (`d048173` → `65ad35f`) — adapt, phase separately
 
+> **Superseded (2026-12-17, see 3.12):** the "transitions corrupt userspace,
+> never ship dynamic governors" conclusion below was root-caused to the
+> step-worker pipelining FREQ_REQs into ACPM channel 5 during firmware
+> ramps. The v4 synchronous driver plus the ACPM log-silence fix shipped
+> `schedutil` as the upstream default. The timeline below is kept as
+> history through `65ad35f`; the current shipped state is in 3.12 and the
+> revised port is issue #6.
+
 The most involved post-fork work, and the riskiest to port. Timeline:
 
 1. **v100 hung at boot** (cpufreq built-in, ~6 s hang, unreachable). v101
@@ -634,15 +670,180 @@ refresh. Useful as issue-grade references; no code to port. Note upstream
 `docs/build-and-flash.md` still names a `v112` DTS and `v119` artifacts —
 stale against the v125 release (3.1 table).
 
+### 3.11 Onboard audio AP-direct speakers (`fd36938`, `d95910a`) — adapt staged (issue #11)
+
+- **What:** upstream abandoned the vendor ABOX DSP path (2.12) in favour of an
+  AP-direct, firmware-less route: `RDMA8 -> SIFS1 -> UAIF2` driven by the AP,
+  bypassing DSP topology loading entirely. Both CS35L41 amps play clean
+  tone/music in GNOME/PipeWire on `t2s` (hardware-verified).
+- **How the breakthrough (`fd36938`) was reached:** (1) stage2 unlock —
+  `request_firmware_direct("calliope_sram.bin")`, then the already-exported
+  `exynos_verify_subsystem_fw("AUD", ...)` /
+  `exynos_request_fw_stage2_ap("AUD")` SMCs; without it AUD DMA reads
+  zero-fill. (2) rproc probe takes `pm_runtime_get_sync` on the AUD SysMMU
+  before attach (mainline skips `__sysmmu_enable` when suspended). (3) SysMMU
+  QCH ungate in CMU_AUD (`+0x3068/0x306c |= 3`). (4) dummy-start (ASRC8 +
+  RDMA `DUMMY_START`) and SIFS/MIXP FLUSH in `prepare`. (5) `SIFS_FORMAT`
+  corrected to the E2100 value `0x11`. (6) CS35L41 fixes as numbered patches
+  `0006` (S32_LE RX) and `0007` (`SP_RX_WL` clamp 24), sysclk sourced from
+  the UAIF in `hw_params`, TDM slots bottom=1/top=0, OneUI levels digital
+  790 / analog 14.
+- **Machine driver (`d95910a`):** `t2s-audio-machine.c` binds **both** amps
+  (the intermediate simple-card silently dropped the top amp). Boot
+  persistence via `t2s-audio.service` (`379fdad`): insmod rproc + abox2 with
+  `direct_rdma=1`, wait for the card, apply levels, unmute.
+- **Dead ends, do not import:** the RDMA3->MIXP bypass prototype (`f20209e`,
+  paced flow silent, pop/buzz only, opaque `sram_blob.h`) and the rproc
+  firmware page-table injection (`f7504ef`, hard-wedges the SoC ~1 s after
+  core release; also established `ABOX_REMAP_MASK` must be `0xffe00000`).
+- **Mic:** still parked (`exynos2100-vts-slif.c` streams open but capture
+  starves with `ERROR_OF_MIC`; DMIC_IF `SYS_SEL`/`CONFIG_SLAVE` work and
+  LDO30 findings in `f3917a3`/`8138ade` produced no signal yet).
+- **`o1s` fit:** unusually direct — identical amps, ABOX MMIO/SysMMU/clocks,
+  and the stage2 SMC helpers already exist in our `0100`. Stage 0 is free:
+  disabling vendor ABOX/MADERA in config kills our `abox_tplg.bin` storm
+  (2.12) immediately. Stage 1 needs the `abox_rmem` reg corrected to the
+  low bank (`<0x0 0x8d800000 ...>`, ours points at `0x88d800000` — verify
+  against the stock live DTB first), rebuilt modules (vermagic), and
+  `calliope_sram.bin` installed on-device only (never committed). EL2 SMC
+  calls can wedge the SoC in adjacent experiments: keep a fallback boot
+  image and the USB recovery path.
+
+### 3.12 DVFS v4 + schedutil, GPU devfreq, scanout list queue (`4a777c0` → `acefa6c`) — adapt (issues #5, #6, #10)
+
+- **Chronology:** fixed clocks raised (`c7e0a9d`, superseded in 14 min) ->
+  synchronous cpufreq v4 with >=5 ms settle and `cmd[3]=0` (`0008`),
+  `ondemand` with `scaling_max_freq` caps (`4a777c0`) -> scanout rebuilt as
+  a cap-16 **list** queue (`0200`, `932ac4e`) -> `schedutil` default plus
+  GPU ACPM clock provider + OPP devfreq (`aa248a3`, gaps fixed `8c799a8`) ->
+  reverted to `ondemand` over flicker (`1286885`) -> **`schedutil`
+  restored** (`83eb4c7`) -> GPU pin 585->676->767 MHz (`698b337`/`acefa6c`).
+- **Root causes, finally separated:** (a) userspace corruption came from the
+  v2 step-worker pipelining FREQ_REQs into ACPM ch5 during FW voltage/PLL
+  ramps — fixed by one synchronous request under a mutex; (b) black strobing
+  from the single-deep v1 flip queue — fixed by the list queue; (c) the
+  `schedutil` flicker regression was ~125 lines/s of ACPM `dev_info`
+  transfer logs stalling the compositor — fixed by `dev_info`->`dev_dbg`
+  (one line; our `0100` still has the `dev_info`, issue #10).
+- **Shipped state at HEAD:** `CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y`,
+  service forces schedutil with ceilings 1560/2288/2608 MHz over driver
+  tables capped 2210/2808/2912 MHz, `live_dvfs=1` in service (module
+  default 0). GPU: ACPM provider (`clk-t2s-acpm-gpu`) + OPPs 130-858 MHz,
+  devfreq governor `userspace` pinned 767 MHz; the DTS stub at 600 MHz is
+  unused. Stock PSCI idle-states (`83da70c`) are in-tree but C2 was never
+  observed entering — benefit unproven; take only the cpuidle hunks from
+  that commit, never its camera DTS nodes.
+- **Caveats / upstream inconsistencies (do not copy blindly):** README and
+  `PROJECT_STATUS.md` still say ondemand/585 MHz; all nine GPU OPPs carry a
+  synthetic identical 850 mV; no thermal trips or cooling linkage to
+  cpufreq/devfreq anywhere; 767 MHz was validated at idle only (48 °C);
+  the debugfs `gpu_rate` writer bypasses the 5 ms settle discipline; the
+  cap-16 overflow still completes the oldest event undisplayed.
+- **`o1s` plan:** issue #5 starts the GPU pin at 585 MHz and ports
+  `522fe41`+`0200` as one patch over our pre-fix scanout; issue #6 adopts
+  exactly one v4 driver variant, first boot with `live_dvfs=0`, and treats
+  the ACPM log silence (#10) as a prerequisite.
+
+### 3.13 NFC working end-to-end (`2fb28ef`) — adapt (issue #12)
+
+- **Two distinct bugs, both fixed:** (1) the `-121` (`-EREMOTEIO`) probe
+  failures came from a spurious CORE_MODE IRQ right after `request_irq()`
+  setting `hard_fault` in COLD mode, poisoning every later read — fix is
+  patch `0300` (`-ENXIO` ignored in COLD, clear `hard_fault` on mode set,
+  VEN cold-boot delay 10-15 ms -> 300 ms, header-read retries). Our `0100`
+  never patches `nxp-nci/i2c.c`, so this path is live on `o1s` too.
+  (2) the RF PLL never locked (NTF `0x121`) because the `clk_req` cell used
+  `IRQ_TYPE_EDGE_BOTH` (bit0 = ACTIVE_LOW, inverting the request) and
+  `gpa4-1` had no pinmux — fix is `f166eeb` (s2mpu follows `clk_req`) plus
+  `GPIO_ACTIVE_HIGH` and an `nfc_clk_req` EINT group in the DTS.
+- **NCI sequencing (`0301`/`0302`):** FW_CFG handler moved to `prop_ops`,
+  stock BLK_21 appended, A044/A062 sent as raw frames (the `u16` config IDs
+  truncate through `nci_set_config()`), rejected runtime clock commands
+  dropped in favour of factory EEPROM config; the second CORE_RESET_NTF no
+  longer completes INIT early. Note `0301` deletes the parked `f473778`
+  runtime `clk_type=0` config — port `0301`, not `f473778`'s FW_CFG.
+- **Verified level:** clean DEV_UP/DOWN cycles, ISO14443A target with UID,
+  zero PLL-unlock NTFs; `tools/nfc-read.py` content-read verified on an
+  NTAG (`4e1fe93`). `nfc-write.py` has no explicit hardware-verified claim.
+  `nfc-polld` (`6cdd9c1`/`7cd1527`) adds tap -> notification/URI handling.
+- **`o1s` adaptation:** hand-rebase `0301` onto our pre-`f473778` `core.c`
+  (no `prop_ops` yet); add the pinmux group and flag fix; session-gated
+  `nfc_pvdd` from `f473778` is optional (keeping always-on makes the new
+  optional `vcc` a no-op); polld hardcodes user `alarm`/uid 1000 — adapt to
+  the `o1s` user. Tools are source-only Python, no blobs.
+
+### 3.14 TEE / fingerprint (`53b142f`..`bde9138`) — experimental, skip for now
+
+- **Works:** tzdev (TEEGris client, ~15k lines) loads built-in, EL3 SMC
+  handshake completes, `/dev/tzdev` appears, and the glibc TEEC client can
+  PREPARE+OPEN+INVOKE EL3-resident TAs; tzdaemon/propserv auto-start
+  verified (`beb345d`).
+- **Parked:** file-based TAs (FINGER, GATEKEEPER, driver TAs) always fail
+  `TEEC_ERROR_SECURITY` at the EL3 ACSD gate (`get_tapp_status` ->
+  `verify_ta_image`), and every upload path for the genuine `startup.tzar`
+  container panics EL3 userboot. Fingerprint is parked permanently at
+  stage-1a: the qbt2000 driver probes and toggles LDO24, but SPI2/USI2 is
+  TZASC/secure-guarded (SW_CONF writes hang the fabric in every clock
+  configuration) and no finger events flow. Retained upstream: the qbt2000
+  sources (sensor disabled in DTS), patch `0304` PERIC0 clocks (strip its
+  `t2s_mark` debug hooks if ever touched), binder config fragment.
+- **`o1s` disposition:** skip. It needs proprietary payloads that this repo
+  must never vendor (`startup.tzar`, `tee-runtime.tgz`, section 4), our DTS
+  has no `teegris` node yet, and the fingerprint gate is EL3-side — it will
+  not unlock on `o1s` either. Resident-TA research only, as a separate
+  experiment.
+
+### 3.15 Camera reverted, poweroff, partitions, modem (`83da70c`..`9fa628b`) — mixed
+
+- **Camera: skip (fully reverted).** The CMGP/USI1 clock experiments
+  (`0306`/`0307`/`0308`) hung boot in CCF registration or lost writes
+  during the gated window; a Ghidra pass over LK found no missing step.
+  `dd1f69c` deleted all three patches and the DTS nodes, restoring the
+  known-good v113 baseline. Nothing to port; the transferable lesson is
+  that some sysreg/SW_CONF slices are secure-guarded and hang the fabric
+  when written (same finding as fingerprint SPI2, 3.14).
+- **Poweroff: port (issue #10).** `4969499` clears WTSR/SMPL, clears
+  `INST_ACOK` by default (`acok_restart=1` restores stock), applies the NPU
+  gate workaround and VGPIO drain, then spins forever instead of returning
+  to PSCI `SYSTEM_OFF` — which reset the SoC, the bug our current driver
+  still has. Hardware-verified on `t2s` only; verify on `o1s`.
+- **Charger boot: docs only.** LK appends `androidboot.mode=charger` only
+  in its LPM path, never to our DT bootargs, and no PMIC register
+  distinguishes charger boot from key boot (`20aa4e8`); the charge-menu
+  experiment was reverted (`e82adef`) and never existed here.
+- **`PARTITIONS.md`: adapt rules, never the map.** The t2s LUN numbering
+  (boot `sda13` only raw target, `sda31` cache file-level, `sda34` userdata
+  file-level, everything else NEVER TOUCH) was written after an `mkfs`
+  optics incident. LUNs differ on SM-G991B; regenerate any `o1s` map from
+  on-device `lsblk` PARTLABEL+size. Our `tools/flash.sh` already enforces
+  boot-only writes.
+- **Modem: experimental, docs-only.** Six commits document the CP boot
+  flow (radio TOC decoded: BOOT/MAIN/VSS/NV/OFFSET/INFO; load via
+  `IOCTL_LOAD_CP_IMAGE` into SHMEM_CP; SMC mode 0 boots the CP; mode 5
+  verified `ret=0` via a local `t2s_cp_smc.ko` that is **not in the repo**).
+  There is no code to port, CP firmware is never executed, and nothing may
+  be copied from or written to `radio`/`efs`/`sec_efs`/`cpefs`.
+- **Generic small ports from `f20209e`:** MUIC fixed-PDO 9 V/15 V
+  fast-charge selection is board-generic and portable; the DP pitch-aware
+  `SRC_SIZE` fix is deferred until DP-out is proven on `o1s` (issue #8),
+  as it needs the 3-arg `t2s_dp_ext_*` call sites in `0100`.
+
 ## 4. Binary payloads shipped upstream (provenance)
 
 | Payload | Size | Contents / role | Reproducibility |
 | --- | --- | --- | --- |
 | `mesa/mesa-g78.tgz` | 7,520,277 B | Mesa 26.2.4 + G78 model, for `/opt/mesa-g78` (3.4) | tarball only; no build script or hash in-tree |
 | `tools/nvtop` | 529,912 B | GPU monitor built from `nvtop-t2s.patch` (3.6) | patch in-tree, binary opaque |
-| `tools/t2s_acpm_cpufreq.ko` | 10,424 B | cpufreq module (3.7) | vermagic `7.3.0-rc5` — will not load on `7.3.0-rc5+` |
+| `tools/t2s_acpm_cpufreq.ko` | 12,600 B | cpufreq module v4 (3.12; was 10,424 B at `5fe7ec5d`) | vermagic `7.3.0-rc5` — will not load on `7.3.0-rc5+` |
 | `tools/android-root.tgz` | 3,369,637 B | minimal Android root for stock `lhd` (3.8) | opaque |
 | `tools/sensorhub/lhd_shim.so` | 67,936 B | time/property shim (3.8) | source `lhd_shim.c` in-tree |
+| `tools/tee-runtime.tgz` | 13,214,091 B | Bionic tzdaemon runtime + stock TA files incl. FINGER/GATEKEEPER (3.14) | proprietary stock binaries — never vendor |
+| `kernel/drivers/misc/tzdev/startup.tzar` | 6,159,648 B | genuine TEE startup container extracted from stock BL tar (3.14) | proprietary; presence panics the tzdaemon loader at boot |
+| `tools/tzdev.ko` | 179,432 B | tzdev module (3.14) | prebuilt, upstream vermagic — rebuild if ever used |
+| `tools/*.ko` audio set | 8,776–40,560 B each | `clk-t2s-acpm-gpu`, `exynos2100_abox_rproc` (34,152 B), `snd-soc-exynos2100-abox2` (28,872 B), `exynos2100-vts-slif` (17,024 B), `t2s-audio-machine` (10,520 B), `qbt2000_common` (40,560 B), `qbt2000_spidev` (20,344 B) | all prebuilt with upstream vermagic — rebuild from the in-tree sources, never copy |
+
+Total new binary payloads since the fork point: ~32 MB. None are present in
+our tree, and none may be added (see the rule below).
 
 Rule for `o1s`: never flash or install a prebuilt binary from upstream —
 rebuild from the in-tree patch/source against our pinned kernel/Mesa, or
@@ -661,18 +862,42 @@ skip the feature. The cpufreq module is the concrete example (vermagic).
   `CONFIG_USER_NS` (so `colord`/`upower` fail `217/USER` under
   `PrivateUsers=` on `o1s`, and would on `t2s` too) or `CONFIG_CGROUP_PIDS`
   (systemd `pids.max` warnings). Fix once, upstream-agnostic.
+- Missing CRLF guard (2026-12-17 refresh): upstream `c619f31` marks
+  `kernel/patches/0100-t2s-intree.patch` as `-text` in `.gitattributes` to
+  keep its CRLF BBD headers byte-exact; ours has no such exemption, so a
+  Windows checkout/commit silently strips them. Fix in issue #10, before
+  any `0100` re-sync.
+- ACPM transfer logging: our `0100` still carries the per-transfer
+  `dev_info("t2s: ch %u buffer xfer...")` that upstream silenced to
+  `dev_dbg` (`1286885`) — prerequisite for dynamic governors (#6, via #10).
+- Audio hardware is shared, not divergent: `o1s` amps (`cs35l41@40/41`),
+  ABOX MMIO, SysMMU AUD and clocks match upstream's working AP-direct
+  stack (3.11); only the vendor-ABOX config/DTS state differs.
 
 ## 6. Porting plan for `o1s` (phased)
 
 | Phase | Items | Acceptance |
 | --- | --- | --- |
-| 1 — display/perf (low risk) | flip queue (3.1), DMA 64-bit (3.2), fdinfo fallback + `gpu-profile` (3.3), `g3d` 600 MHz + ZRAM + sysctls (3.5), DWC3-quirk rebuild + hub retest (issue #3) | no black strobing under a repainting window; `swapon` shows zram; `profiling=1`, fdinfo non-zero Hz; USB 2.0 hub + FS HID survives |
-| 2 — cpufreq (high risk) | one driver variant only, recompiled `.ko`, `t2s-dvfs.fragment` governors/unload, service with aligned caps, `live_dvfs=0` first (3.7) | policies registered; `scaling_cur_freq` reads true rates; fixed-freq soak with thermal zones in range; fallback boot image kept |
-| 3 — monitoring (optional) | build `nvtop` from `tools/nvtop-t2s.patch` (3.6, 4) | shows Mali-G78 MC14, g3d temp, non-zero util with profiling on |
-| 4 — experiments | NFC sequencing (3.9), sensorhub DTS clock fix then `lhd` study (3.8), DP-out region-claim fix (2.5) | I2C reads answer (NFC); SPI SCLK measured correct (sensorhub); DP connector on a real monitor |
+| 0 — quick wins (#10) | `.gitattributes` `0100 -text` (3.15), ACPM `dev_info`->`dev_dbg`, stay-off poweroff (3.15) | attr exemption present; no `buffer xfer` lines under load; poweroff stays off with/without VBUS on `o1s` |
+| 1 — display/perf (#5) | scanout list queue `522fe41`+`0200` as one patch (3.12), DMA 64-bit (3.2), fdinfo fallback + `gpu-profile` (3.3), GPU ACPM devfreq starting at 585 MHz, ZRAM + sysctls (3.5), DWC3-quirk rebuild + hub retest (#3); DP pitch deferred to #8 | no black strobing under a repainting window; `swapon` shows zram; `profiling=1`, fdinfo non-zero Hz; devfreq `cur_freq` + g3d temp sane under load; USB 2.0 hub + FS HID survives |
+| 2 — cpufreq (#6) | v4 synchronous driver only + patch `0008`, `schedutil` default (3.12, supersedes 3.7 fixed-freq plan), aligned caps/ceilings validated thermally on `o1s`, `live_dvfs=0` first; requires #10 | policies registered; `scaling_cur_freq` true kHz readback; governor A/B flicker-free; dynamic-governor soak with thermal zones in range; fallback boot image kept |
+| 3 — audio (#11) | stage 0 vendor ABOX off; stage 1 AP-direct stack (3.11) with rebuilt modules, `abox_rmem` low-bank fix, on-device `calliope_sram.bin`; stage 2 boot service | no `abox_tplg.bin` storm/stalls; clean sound from both onboard amps; levels reapplied after reboot |
+| 4 — NFC (#12) | patches `0300`-`0303` hand-rebased + s2mpu `clk_req` hunk + `gpa4-1` pinmux (3.13), Python read/write/poll tools adapted to the `o1s` user | clean DEV_UP/DOWN, zero PLL-unlock NTFs; NTAG read verified; tap notifications work |
+| 5 — monitoring (optional) | build `nvtop` from `tools/nvtop-t2s.patch` with pinned version + checksum (3.6, 4); `t2s-profile` TUI optional | shows Mali-G78 MC14, g3d temp, non-zero util with profiling on |
+| 6 — experiments (skip/document) | TEE/fingerprint (3.14), camera (3.15), modem (3.15), sensorhub `lhd` study (3.8), DP-out region-claim fix (2.5) | no payloads imported; SPI SCLK measured correct (sensorhub only, if ever); DP connector on a real monitor (#8) |
 
 ## 7. Cross-cutting improvements (both trees)
 
+- Sync by subsystem, never wholesale: cherry-pick from `5fe7ec5d..HEAD` per
+  thread (3.11-3.15). A wholesale `0100` replacement silently drops the
+  `o1s` DTS/config deltas and re-imports reverted experiments; if `0100` is
+  ever replaced, add the `-text` exemption first (3.15) and re-apply the
+  `o1s` deltas (board compatible, touch rails, battery, DWC3 quirks).
+- Trust upstream code over upstream docs: the `v126` README/`PROJECT_STATUS`
+  lag HEAD by 62 commits and still describe superseded configurations (3.12).
+- Wire thermal trips before raising ceilings: neither tree links cpufreq or
+  GPU devfreq to thermal zones/`powercap`, so every raised pin is validated
+  only by watching the zones by hand (3.12).
 - Split `0100` (327 files here, 330 upstream) into per-subsystem patches
   with a regeneration script; apply-check against the pinned base in CI.
   The cpufreq dual-variant drift (3.7) is what monoliths produce.
@@ -694,6 +919,10 @@ skip the feature. The cpufreq module is the concrete example (vermagic).
 - Upstream: https://github.com/jimmycarles9991-glitch/t2s-mainline-linux
   (commits cited by short hash; key ones: `5fe7ec5d` fork point,
   `522fe41` flip queue, `e7fe155` DMA mask, `d048173` cpufreq v2/fdinfo/ZRAM,
-  `65ad35f` fixed-freq service, `bf31a0b` sensorhub, `f473778` NFC).
+  `65ad35f` fixed-freq service, `bf31a0b` sensorhub, `f473778` NFC;
+  2026-12-17 refresh: `fd36938`/`d95910a` AP-direct audio, `932ac4e` scanout
+  list + `0200`, `83eb4c7` schedutil restored, `acefa6c` GPU 767 MHz pin,
+  `2fb28ef` NFC working, `4969499` stay-off poweroff, `dd1f69c` camera
+  revert, `9fa628b` modem M2 documentation).
 - Local: [`ARCHITECTURE.md`](ARCHITECTURE.md),
   [`PITFALLS.md`](PITFALLS.md), [`STATUS.md`](STATUS.md).
