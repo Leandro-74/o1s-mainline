@@ -93,6 +93,20 @@ FC
 # when one is attached. The watcher script is duplicated in
 # tools/install-headless.sh - keep both in sync.
 mkdir -p $R/usr/local/lib $R/etc/systemd/system/multi-user.target.wants $R/etc/xdg
+cat > $R/etc/systemd/system/gpu-profile.service <<'GP'
+[Unit]
+Description=Enable Panfrost fdinfo engine stats for GPU monitoring
+After=systemd-udev-settle.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c "for f in /sys/class/drm/card*/device/profiling; do [ -e $f ] && echo 1 > $f; done"
+
+[Install]
+WantedBy=multi-user.target
+GP
+ln -sf ../gpu-profile.service $R/etc/systemd/system/multi-user.target.wants/gpu-profile.service
 cat > $R/usr/local/lib/o1s-headless-display <<'WD'
 #!/bin/sh
 # o1s-headless-display: keep the phone headless (SSH only, panel dark) and
