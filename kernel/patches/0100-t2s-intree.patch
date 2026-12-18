@@ -2125,7 +2125,7 @@ new file mode 100644
 index 000000000..283432184
 --- /dev/null
 +++ b/drivers/gpu/drm/exynos2100/exynos2100_scanout.c
-@@ -0,0 +1,1158 @@
+@@ -0,0 +1,1170 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Exynos2100 scanout-only DRM driver (DECON0 window 2 <- DPP DMA1).
@@ -2944,11 +2944,23 @@ index 000000000..283432184
 +static void x2100_dp_crtc_atomic_flush(struct drm_crtc *crtc,
 +					 struct drm_atomic_commit *state)
 +{
++	struct x2100 *x = container_of(crtc, struct x2100, crtc2);
 +	struct drm_crtc_state *cs = drm_atomic_get_new_crtc_state(state, crtc);
 +	unsigned long flags;
 +
 +	if (!cs->event)
 +		return;
++	if (!cs->enable || !x->dp_trained) {
++		/* No link/no vblank will ever come: complete the flip
++		 * event now instead of arming it (armed events on an
++		 * untrained/disabled DP CRTC hang the atomic commit
++		 * wait forever - freeze on dock unplug). */
++		spin_lock_irqsave(&crtc->dev->event_lock, flags);
++		drm_crtc_send_vblank_event(crtc, cs->event);
++		spin_unlock_irqrestore(&crtc->dev->event_lock, flags);
++		cs->event = NULL;
++		return;
++	}
 +	spin_lock_irqsave(&crtc->dev->event_lock, flags);
 +	drm_crtc_arm_vblank_event(crtc, cs->event);
 +	spin_unlock_irqrestore(&crtc->dev->event_lock, flags);
