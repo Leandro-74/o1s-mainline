@@ -119234,7 +119234,7 @@ new file mode 100644
 index 000000000..ef21037a2
 --- /dev/null
 +++ b/drivers/soc/samsung/exynos-s2mpu.c
-@@ -0,0 +1,683 @@
+@@ -0,0 +1,688 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/* Minimal port of vendor exynos-s2mpu.c: FW verify + stage2 AP request */
 +#include <soc/samsung/exynos-pmu-if.h>
@@ -119489,6 +119489,11 @@ index 000000000..ef21037a2
 +		udelay(10);
 +	pr_info("t2s-s2mpu: ABOX SYSPOWER ctrl=%08x status=%08x\n",
 +		readl(sfr + 0x10), readl(sfr + 0x14));
++	if (!(readl(sfr + 0x14) & 1U)) {
++		pr_err("t2s-s2mpu: ABOX SYSPOWER did not come up, skipping QCH ungate\n");
++		iounmap(sfr);
++		return 0;
++	}
 +	iounmap(sfr);
 +
 +	cmu = ioremap(0x18c00000, 0x3100);
@@ -119505,7 +119510,7 @@ index 000000000..ef21037a2
 +	iounmap(cmu);
 +	return 0;
 +}
-+subsys_initcall(t2s_abox_sysmmu_qch_init);
++late_initcall(t2s_abox_sysmmu_qch_init);
 +
 +
 +/* t2s: try opening the DP ctrl+phy windows under the DPU subsystem.
