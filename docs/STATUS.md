@@ -22,6 +22,7 @@ Mainline Linux `7.3.0-rc5+` boots natively on Samsung Galaxy S21 (`SM-G991B`, `o
 | Galaxy S21 (`SM-G991B`, `aarch64`) | `265474a` | Native UFS `/dev/sda34` boot, touchscreen (`sec_touchscreen`), Wi-Fi (`wlp1s0`), Bluetooth (`hci0`), GDM/GNOME active | Pass |
 | Windows host (docs only) | `522da0f` | `git diff --check`, internal docs link check, upstream blob/commit comparison for `docs/UPSTREAM.md` | Pass |
 | Galaxy S21 (`SM-G991B`, `aarch64`) | `205fc56` | Headless install applied on-device; reboot verified (`gdm` inactive, watcher active, backlight 0, vtcon unbound, SSH up). Forced-DP simulation aborted: mutter timed out/crashed without a real sink; physical monitor test pending (#8) | Pass (headless), DP pending |
+| Windows host (docs only) | `308ffad` | `git diff --check`, internal docs link check, upstream commit-by-commit audit `f473778..9fa628b` (audio, DVFS/GPU, NFC/TEE, camera/modem/poweroff, file-level divergence) with local spot-checks | Pass |
 
 ## Next Steps
 - Land the P0 quick wins (#10): `0100 -text` CRLF guard in `.gitattributes`, ACPM `dev_info`->`dev_dbg` log silence (prerequisite for dynamic governors), and the stay-off poweroff port from upstream `4969499`.
