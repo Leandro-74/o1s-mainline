@@ -30,24 +30,36 @@ if ! (exec 3<>/dev/tcp/10.21.0.2/22) 2>/dev/null; then
   echo "[push] ssh did not come up in 5 min; check serial and: exec 3<>/dev/tcp/10.21.0.2/2323; echo 'c /rootfs.log' >&3; timeout 3 cat <&3"
   exit 1
 fi
-# Push built kernel modules to /usr/local/lib (key-based SSH only, BatchMode;
-# no credentials are stored in this script). Run from the repo root so that
-# artifacts/*.ko are the modules produced by the last tools/build.sh run.
+# Push built kernel modules to /usr/local/lib. A fresh rootfs has password
+# auth only (no authorized_keys is provisioned), so BatchMode/key-only SSH
+# cannot work there: authenticate interactively (the device root password),
+# or non-interactively by exporting SSHPASS and having sshpass installed
+# (sshpass -e reads it from the environment; no credential is stored in
+# this script). Run from the repo root so that artifacts/*.ko are the
+# modules produced by the last tools/build.sh run.
+SSH_OPTS=(-o StrictHostKeyChecking=accept-new)
+if [ -n "${SSHPASS:-}" ] && command -v sshpass >/dev/null; then
+  PUSH_SSH=(sshpass -e ssh "${SSH_OPTS[@]}")
+  PUSH_SCP=(sshpass -e scp "${SSH_OPTS[@]}")
+else
+  PUSH_SSH=(ssh "${SSH_OPTS[@]}")
+  PUSH_SCP=(scp "${SSH_OPTS[@]}")
+fi
 shopt -s nullglob
 MODS=(artifacts/*.ko)
 if [ ${#MODS[@]} -gt 0 ]; then
   echo "[push] installing modules: ${MODS[*]}"
-  ssh -o BatchMode=yes root@10.21.0.2 'mkdir -p /usr/local/lib' &&
-    scp -o BatchMode=yes "${MODS[@]}" root@10.21.0.2:/usr/local/lib/ &&
-    ssh -o BatchMode=yes root@10.21.0.2 'systemctl restart o1s-gpu-devfreq.service t2s-cpufreq.service 2>/dev/null; true' ||
+  "${PUSH_SSH[@]}" root@10.21.0.2 'mkdir -p /usr/local/lib' &&
+    "${PUSH_SCP[@]}" "${MODS[@]}" root@10.21.0.2:/usr/local/lib/ &&
+    "${PUSH_SSH[@]}" root@10.21.0.2 'systemctl restart o1s-gpu-devfreq.service t2s-cpufreq.service 2>/dev/null; true' ||
     echo "[push] WARNING: module push failed; install manually with scp to /usr/local/lib/"
 else
   echo "[push] no artifacts/*.ko found; skipping module push"
 fi
 if [ -f tools/nfc-polld.py ]; then
   echo "[push] installing NFC poll daemon"
-  scp -o BatchMode=yes tools/nfc-polld.py root@10.21.0.2:/usr/local/bin/t2s-nfc-poll.py &&
-    ssh -o BatchMode=yes root@10.21.0.2 'chmod +x /usr/local/bin/t2s-nfc-poll.py; systemctl restart t2s-nfc.service 2>/dev/null; true' ||
+  "${PUSH_SCP[@]}" tools/nfc-polld.py root@10.21.0.2:/usr/local/bin/t2s-nfc-poll.py &&
+    "${PUSH_SSH[@]}" root@10.21.0.2 'chmod +x /usr/local/bin/t2s-nfc-poll.py; systemctl restart t2s-nfc.service 2>/dev/null; true' ||
     echo "[push] WARNING: nfc-polld install failed; copy tools/nfc-polld.py to /usr/local/bin/t2s-nfc-poll.py manually"
 fi
 exit 0
