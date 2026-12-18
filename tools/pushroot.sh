@@ -44,4 +44,10 @@ if [ ${#MODS[@]} -gt 0 ]; then
 else
   echo "[push] no artifacts/*.ko found; skipping module push"
 fi
+if [ -f tools/nfc-polld.py ]; then
+  echo "[push] installing NFC poll daemon"
+  scp -o BatchMode=yes tools/nfc-polld.py root@10.21.0.2:/usr/local/bin/t2s-nfc-poll.py &&
+    ssh -o BatchMode=yes root@10.21.0.2 'chmod +x /usr/local/bin/t2s-nfc-poll.py; systemctl restart t2s-nfc.service 2>/dev/null; true' ||
+    echo "[push] WARNING: nfc-polld install failed; copy tools/nfc-polld.py to /usr/local/bin/t2s-nfc-poll.py manually"
+fi
 exit 0
