@@ -4,9 +4,12 @@
 #   * o1s-wireless-rebind.service (BCM4375 Wi-Fi/BT rebind after rootfs)
 #   * NetworkManager unmanaged usb0 (USB recovery path stays ours)
 #   * logind HandlePowerKey=suspend drop-in
-# The GPU/cpufreq/audio/NFC units are written by rootfs/rootfs.sh.in on
-# fresh installs; on existing installs they arrive with the next rootfs
-# provisioning pass (their .ko/polld payloads are pushed by pushroot.sh).
+#   * gpu-profile.service (Panfrost profiling) + zram-setup.service/sysctls
+# Existing native-ext4 installs have no in-place rootfs provisioning pass
+# (rootfs.sh.in exits early on ROOTBOOT), so the units are written here
+# directly. The remaining units (GPU devfreq pin, cpufreq, audio, NFC)
+# arrive with fresh tarball provisioning; their .ko/polld payloads are
+# pushed by pushroot.sh.
 # The unit text below is duplicated from rootfs/rootfs.sh.in - keep both
 # in sync (same convention as tools/install-headless.sh).
 #
@@ -46,10 +49,42 @@ cat > /etc/systemd/logind.conf.d/10-o1s-powerkey.conf <<'LK'
 HandlePowerKey=suspend
 LK
 
+cat > /etc/systemd/system/gpu-profile.service <<'GP'
+[Unit]
+Description=Enable Panfrost fdinfo engine stats for GPU monitoring
+After=systemd-udev-settle.service o1s-gpu-devfreq.service
+Wants=o1s-gpu-devfreq.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c "for i in $(seq 1 30); do for f in /sys/class/drm/card*/device/profiling; do [ -e $f ] && echo 1 > $f && exit 0; done; sleep 1; done; true"
+
+[Install]
+WantedBy=multi-user.target
+GP
+
+cat > /etc/systemd/system/zram-setup.service <<'ZR'
+[Unit]
+Description=ZRAM swap (2GiB, lz4)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'echo lz4 > /sys/block/zram0/comp_algorithm; echo 2G > /sys/block/zram0/disksize; mkswap /dev/zram0; swapon -p 100 /dev/zram0'
+
+[Install]
+WantedBy=multi-user.target
+ZR
+
+mkdir -p /etc/sysctl.d
+printf 'vm.swappiness=100\nvm.page-cluster=0\n' > /etc/sysctl.d/99-o1s-perf.conf
+
 systemctl daemon-reload
-systemctl enable o1s-wireless-rebind.service
+systemctl enable o1s-wireless-rebind.service gpu-profile.service zram-setup.service
 systemctl restart o1s-wireless-rebind.service
 systemctl restart NetworkManager || echo "install-provisioning: NetworkManager restart failed (usb0 recovery untouched; check journalctl -u NetworkManager)"
 
-echo "installed: wireless rebind enabled, usb0 unmanaged, power-key suspend configured"
+echo "installed: wireless rebind enabled, usb0 unmanaged, power-key suspend, GPU profiling + ZRAM configured"
 echo "note: the logind drop-in applies on next logind restart or reboot"
