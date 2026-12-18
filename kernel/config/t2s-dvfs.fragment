@@ -12,3 +12,7 @@ CONFIG_EXYNOS_PMU_IF=y
 CONFIG_GPIO_SHARED_PROXY=y
 CONFIG_CPU_FREQ_STAT=y
 CONFIG_CPU_FREQ_DEFAULT_GOV_ONDEMAND=y
+# GPU devfreq via ACPM clock provider (issue #5); governor lines for CPU
+# dynamic governors come with Phase 2 (#6).
+CONFIG_CLK_T2S_ACPM_GPU=m
+CONFIG_DEVFREQ_GOV_USERSPACE=y
