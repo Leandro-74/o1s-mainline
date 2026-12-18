@@ -151,6 +151,7 @@ scripts/kconfig/merge_config.sh -m .config \
   ../kernel/config/t2s-dp.fragment \
   ../kernel/config/t2s-nfc.fragment \
   ../kernel/config/t2s-thermal.fragment \
+  ../kernel/config/t2s-perf.fragment \
   ../kernel/config/t2s-dvfs.fragment
 "${M[@]}" olddefconfig
 
