@@ -119234,9 +119234,10 @@ new file mode 100644
 index 000000000..ef21037a2
 --- /dev/null
 +++ b/drivers/soc/samsung/exynos-s2mpu.c
-@@ -0,0 +1,636 @@
+@@ -0,0 +1,683 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/* Minimal port of vendor exynos-s2mpu.c: FW verify + stage2 AP request */
++#include <soc/samsung/exynos-pmu-if.h>
 +#include <linux/module.h>
 +#include <linux/gpio.h>
 +#include <linux/gpio/consumer.h>
@@ -119460,6 +119461,52 @@ index 000000000..ef21037a2
 +	return 0;
 +}
 +subsys_initcall(t2s_s2mpu_restore_aud);
++/* t2s: ungate AUD SysMMU QCH clocks before exynos-iommu attaches to
++ * sysmmu_aud (attach stalls on a gated clock). Sequence from the proven
++ * bypass module: PMU pad release -> ABOX SYSPOWER on -> poll status ->
++ * CMU_AUD QCH writes. CMU_AUD must not be touched before SYSPOWER. */
++static int __init t2s_abox_sysmmu_qch_init(void)
++{
++	void __iomem *sfr, *cmu;
++	unsigned long deadline;
++	u32 v;
++	int ret;
++
++	ret = exynos_pmu_update(0x18a0, 0x800, 0x800);
++	if (ret)
++		pr_warn("t2s-s2mpu: ABOX pad release ret=%d\n", ret);
++
++	sfr = ioremap(0x18c50000, 0x100);
++	if (!sfr) {
++		pr_err("t2s-s2mpu: ABOX SFR ioremap failed\n");
++		return 0;
++	}
++	v = readl(sfr + 0x10);
++	writel(v | 1U, sfr + 0x10);
++	deadline = jiffies + msecs_to_jiffies(50);
++	while (time_before(jiffies, deadline) &&
++	       !(readl(sfr + 0x14) & 1U))
++		udelay(10);
++	pr_info("t2s-s2mpu: ABOX SYSPOWER ctrl=%08x status=%08x\n",
++		readl(sfr + 0x10), readl(sfr + 0x14));
++	iounmap(sfr);
++
++	cmu = ioremap(0x18c00000, 0x3100);
++	if (!cmu) {
++		pr_err("t2s-s2mpu: CMU_AUD ioremap failed\n");
++		return 0;
++	}
++	v = readl(cmu + 0x3068);
++	writel(v | 3U, cmu + 0x3068);
++	v = readl(cmu + 0x306c);
++	writel(v | 3U, cmu + 0x306c);
++	pr_info("t2s-s2mpu: sysmmu_aud qch cmu_aud+0x3068=%08x +0x306c=%08x\n",
++		readl(cmu + 0x3068), readl(cmu + 0x306c));
++	iounmap(cmu);
++	return 0;
++}
++subsys_initcall(t2s_abox_sysmmu_qch_init);
++
 +
 +/* t2s: try opening the DP ctrl+phy windows under the DPU subsystem.
 + * Regions hardcoded to match t2s,dp-regions in the DTS. */
