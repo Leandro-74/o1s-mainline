@@ -407,13 +407,14 @@ inherited state, included because `o1s` inherits the driver verbatim.
   when the pending flip completes, the queued flip is programmed to the
   DPP DMA registers + `SHD_REG_UP_REQ` and takes over the pending slot. If
   a third flip arrives, the middle one's event is completed honestly at
-  drop time. Disable flushes any queued flip the same way. Our driver is
+  drop time. Disable flushes any queued flip the same way. Our driver was
   the pre-fix version byte for byte (1110 vs 1170 lines; diff is exactly
-  these hunks).
-- **Also in `522fe41`:** the DP CRTC `atomic_flush` completes the flip
-  event immediately when the CRTC is disabled or the link untrained,
-  instead of arming a vblank event that can never fire (the dock-unplug
-  wedge in 2.5).
+  these hunks) until the `beta` branch ported v1 + the v2 list queue (#5).
+- **Also in `f166eeb`** (corrected attribution, 2026-12-18; `522fe41` touched
+  only the scanout hunks plus DVFS config/service): the DP CRTC
+  `atomic_flush` completes the flip event immediately when the CRTC is
+  disabled or the link untrained, instead of arming a vblank event that can
+  never fire (the dock-unplug wedge in 2.5). Also ported on `beta` (#5).
 - **Caveats:** only one queued flip is kept; dropped flips still complete
   their events (necessary, but mutter sees a completed-but-undisplayed
   buffer in that rare path). Refcounting relies on
