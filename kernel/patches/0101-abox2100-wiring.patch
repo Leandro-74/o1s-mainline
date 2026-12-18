@@ -1,0 +1,54 @@
+diff --git a/drivers/remoteproc/Kconfig b/drivers/remoteproc/Kconfig
+index 5b56b2dcc..6427350b2 100644
+--- a/drivers/remoteproc/Kconfig
++++ b/drivers/remoteproc/Kconfig
+@@ -393,3 +393,12 @@ config XLNX_R5_REMOTEPROC
+ endif # REMOTEPROC
+ 
+ endmenu
++
++config EXYNOS2100_ABOX_REMOTEPROC
++	tristate "Samsung Exynos2100 ABOX audio DSP remoteproc support"
++	depends on ARCH_EXYNOS || COMPILE_TEST
++	depends on PM && IOMMU_API
++	select MFD_SYSCON
++	help
++	  Say y or m here to support the Samsung Exynos2100 ABOX audio DSP
++	  subsystem via the remote processor framework.
+diff --git a/drivers/remoteproc/Makefile b/drivers/remoteproc/Makefile
+index 689686de0..8c6db0e8e 100644
+--- a/drivers/remoteproc/Makefile
++++ b/drivers/remoteproc/Makefile
+@@ -41,3 +41,4 @@ obj-$(CONFIG_TI_K3_DSP_REMOTEPROC)	+= ti_k3_dsp_remoteproc.o ti_k3_common.o
+ obj-$(CONFIG_TI_K3_M4_REMOTEPROC)	+= ti_k3_m4_remoteproc.o ti_k3_common.o
+ obj-$(CONFIG_TI_K3_R5_REMOTEPROC)	+= ti_k3_r5_remoteproc.o ti_k3_common.o
+ obj-$(CONFIG_XLNX_R5_REMOTEPROC)	+= xlnx_r5_remoteproc.o
++obj-$(CONFIG_EXYNOS2100_ABOX_REMOTEPROC)	+= exynos2100_abox_rproc.o
+diff --git a/sound/soc/samsung/Kconfig b/sound/soc/samsung/Kconfig
+index 359de1537..c7a3db1dc 100644
+--- a/sound/soc/samsung/Kconfig
++++ b/sound/soc/samsung/Kconfig
+@@ -159,3 +159,12 @@ config SND_SOC_EXYNOS2100_MADERA
+ 	select SND_SOC_CS35L41
+ 	help
+ 	  Samsung Exynos2100 Madera/CS35L41 ASoC machine driver.
++
++config SND_SOC_EXYNOS2100_ABOX2
++	tristate "Samsung Exynos2100 ABOX audio support (remoteproc)"
++	depends on SND_SOC_SAMSUNG && EXYNOS2100_ABOX_REMOTEPROC
++	select REGMAP_MMIO
++	help
++	  Say Y or M if you want to add ASoC support for the audio block of
++	  the Samsung Exynos2100, which plays the streams through the
++	  firmware of its DSP (remoteproc based).
+diff --git a/sound/soc/samsung/Makefile b/sound/soc/samsung/Makefile
+index c6c93eaf9..a54d369eb 100644
+--- a/sound/soc/samsung/Makefile
++++ b/sound/soc/samsung/Makefile
+@@ -45,3 +45,6 @@ obj-$(CONFIG_SND_SOC_SAMSUNG_MIDAS_WM1811) += snd-soc-midas-wm1811.o
+ 
+ obj-$(CONFIG_SND_SOC_SAMSUNG_ABOX) += abox/
+ obj-$(CONFIG_SND_SOC_EXYNOS2100_MADERA) += exynos2100_madera.o
++
++snd-soc-exynos2100-abox2-y := exynos2100-abox2-core.o exynos2100-abox2-pcm.o exynos2100-abox2-uaif.o
++obj-$(CONFIG_SND_SOC_EXYNOS2100_ABOX2) += snd-soc-exynos2100-abox2.o
