@@ -1,9 +1,12 @@
 #!/bin/bash
-# install-provisioning.sh - converge a running o1s install with the
-# provisioning that rootfs/rootfs.sh.in writes on fresh installs:
+# install-provisioning.sh - converge a running o1s install with the subset
+# of provisioning that needs no other files present:
 #   * o1s-wireless-rebind.service (BCM4375 Wi-Fi/BT rebind after rootfs)
 #   * NetworkManager unmanaged usb0 (USB recovery path stays ours)
 #   * logind HandlePowerKey=suspend drop-in
+# The GPU/cpufreq/audio/NFC units are written by rootfs/rootfs.sh.in on
+# fresh installs; on existing installs they arrive with the next rootfs
+# provisioning pass (their .ko/polld payloads are pushed by pushroot.sh).
 # The unit text below is duplicated from rootfs/rootfs.sh.in - keep both
 # in sync (same convention as tools/install-headless.sh).
 #
