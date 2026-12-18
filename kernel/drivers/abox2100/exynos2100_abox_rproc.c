@@ -578,7 +578,7 @@ static int abox_map_windows(struct exynos2100_abox *abox)
 		.size = SZ_4K,
 	};
 	windows[5] = (struct abox_iommu_window) {
-		.iova = ABOX_IOVA_SLOG, .pa = 0x9a800000ULL,
+		.iova = ABOX_IOVA_SLOG, .pa = 0x89a800000ULL, /* abox_slog carveout (DTS) */
 		.size = SZ_8M,
 	};
 
