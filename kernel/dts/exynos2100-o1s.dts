@@ -348,10 +348,12 @@ reserved-memory {
 			reg = <0x0 0x80001000 0x0 0x1000>;
 			no-map;
 		};
-		/* Crash-log channel. [LIVE] identical to the stock DTB's node: Android
-		 * parses this region as one dmesg-type record (record-size) followed
-		 * by pmsg. Keeping the same layout means anything written here as a
-		 * dmesg record should appear in Android as
+		/* Crash-log channel. Layout identical to the stock DTB's node, but
+		 * relocated to 0x9a000000: the stock base 0x8f000000 now falls inside
+		 * the low-bank abox_rmem carveout (upstream made the same move).
+		 * Android parses this region as one dmesg-type record (record-size)
+		 * followed by pmsg. Keeping the same layout means anything written
+		 * here as a dmesg record should appear in Android as
 		 * /sys/fs/pstore/dmesg-ramoops-0 after the next boot (UNPROVEN).
 		 * v7: console-size added (pmsg shrunk to fit the same 0x40000) so the
 		 * mainline printk log survives a watchdog reset. Zone order is dmesg,
