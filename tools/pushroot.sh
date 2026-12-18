@@ -51,7 +51,7 @@ if [ ${#MODS[@]} -gt 0 ]; then
   echo "[push] installing modules: ${MODS[*]}"
   "${PUSH_SSH[@]}" root@10.21.0.2 'mkdir -p /usr/local/lib' &&
     "${PUSH_SCP[@]}" "${MODS[@]}" root@10.21.0.2:/usr/local/lib/ &&
-    "${PUSH_SSH[@]}" root@10.21.0.2 'systemctl restart o1s-gpu-devfreq.service t2s-cpufreq.service 2>/dev/null; true' ||
+    "${PUSH_SSH[@]}" root@10.21.0.2 'systemctl restart o1s-gpu-devfreq.service t2s-cpufreq.service t2s-audio.service 2>/dev/null; true' ||
     echo "[push] WARNING: module push failed; install manually with scp to /usr/local/lib/"
 else
   echo "[push] no artifacts/*.ko found; skipping module push"
