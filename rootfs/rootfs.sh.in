@@ -102,7 +102,7 @@ Wants=o1s-gpu-devfreq.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c "for i in $(seq 1 30); do for f in /sys/class/drm/card*/device/profiling; do [ -e $f ] && echo 1 > $f; done; sleep 1; done; true"
+ExecStart=/bin/sh -c "for i in $(seq 1 30); do for f in /sys/class/drm/card*/device/profiling; do [ -e $f ] && echo 1 > $f && exit 0; done; sleep 1; done; true"
 
 [Install]
 WantedBy=multi-user.target
