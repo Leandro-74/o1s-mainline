@@ -198,6 +198,11 @@ cat > $R/etc/NetworkManager/conf.d/10-unmanage-usb0.conf <<'NM'
 [keyfile]
 unmanaged-devices=interface-name:usb0
 NM
+mkdir -p $R/etc/systemd/logind.conf.d
+cat > $R/etc/systemd/logind.conf.d/10-o1s-powerkey.conf <<'LK'
+[Login]
+HandlePowerKey=suspend
+LK
 cat > $R/usr/local/lib/o1s-headless-display <<'WD'
 #!/bin/sh
 # o1s-headless-display: keep the phone headless (SSH only, panel dark) and
