@@ -168,6 +168,7 @@ cat > $R/etc/systemd/system/t2s-nfc.service <<'NF'
 [Unit]
 Description=T2S NFC tag poll daemon (PN547 DEV_UP + discovery logging)
 After=local-fs.target
+ConditionPathExists=/usr/local/bin/t2s-nfc-poll.py
 
 [Service]
 Type=simple
