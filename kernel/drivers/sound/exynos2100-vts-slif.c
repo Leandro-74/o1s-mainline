@@ -537,8 +537,8 @@ static int slif_probe(struct platform_device *pdev)
 		 * (0x3000); map the full CMU_VTS block. */
 		slif->cmu = devm_ioremap(dev, res->start, 0x4000);
 	}
-	if (IS_ERR(slif->cmu))
-		return PTR_ERR(slif->cmu);
+	if (!slif->cmu)
+		return -ENOMEM;
 
 	/* TEMP telemetry mappings (raw addresses, debug only) */
 	INIT_DELAYED_WORK(&slif->tele, slif_tele_work);
