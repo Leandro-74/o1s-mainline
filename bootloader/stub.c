@@ -10,7 +10,7 @@ typedef unsigned char u8;
 #ifndef REG_BIAS
 #define REG_BIAS  0UL			/* test builds shift register reads into RAM */
 #endif
-#define PSTORE    0x8f000000UL
+#define PSTORE    0x9a000000UL
 #define PSTORE_Z  0x20000UL		/* dmesg record zone (record-size) */
 
 // struct probe, indices:
@@ -280,7 +280,7 @@ static void mainline_prep(struct rec *R, u64 base, u64 *out)
 extern const u8 vectors[];
 static void cntfrq_test(struct rec *R)
 {
-        volatile u64 *x = (volatile u64 *)0x8f03e000UL;
+        volatile u64 *x = (volatile u64 *)0x9a03e000UL;
         x[0] = 0; x[1] = 0; x[2] = 0;
         __asm__ volatile("adr x9, vectors\n msr vbar_el1, x9\n isb" ::: "x9", "memory");
         put_line(R, "t.CurrentEL", RD(CurrentEL));
@@ -316,7 +316,7 @@ void probe(u64 *r, u64 base)
 	r[MMFR0] = RD(id_aa64mmfr0_el1); r[DAIF] = RD(daif);		r[VBAR]  = RD(vbar_el1);
 	r[CTR]   = RD(ctr_el0);		r[CNTVCT] = RD(cntvct_el0);	r[BASE]  = base;
 
-	/* --- pstore: one dmesg record at 0x8f000000 (persistent_ram_buffer: sig,start,size,data) --- */
+	/* --- pstore: one dmesg record at 0x9a000000 (persistent_ram_buffer: sig,start,size,data) --- */
 	u8 *d = (u8 *)(PSTORE + 12);
 	int n = str(d, "====0.0-D\ns21 probe stub\n");
 	for (int i = 0; i < NREG; i++) {

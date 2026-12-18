@@ -8,8 +8,8 @@ _start:
     .long 0
 
 entry:
-    /* ramoops base = 0x8f000000 */
-    movz x0, #0x8f00, lsl #16
+    /* ramoops base = 0x9a000000 */
+    movz x0, #0x9a00, lsl #16
 
     /* signature */
     movz x1, #0x4347

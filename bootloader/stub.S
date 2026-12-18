@@ -32,7 +32,7 @@ entry:
 	mov	x21, x2
 	mov	x22, x3
 	adr	x23, _start		// runtime base of the stub
-	movz	x9, #0x8f04, lsl #16	// stack top = end of ramoops (pmsg tail), 0x8f040000
+	movz	x9, #0x9a04, lsl #16	// stack top = end of ramoops (pmsg tail), 0x9a040000
 	mov	sp, x9
 	sub	sp, sp, #0x100
 	mov	x0, sp			// struct probe *
@@ -65,7 +65,7 @@ entry:
 	isb
 	br	x9
 
-// ---- EL1 exception vectors for the CNTFRQ test: record count/ESR/ELR at 0x8f03e000, skip the faulting insn ----
+// ---- EL1 exception vectors for the CNTFRQ test: record count/ESR/ELR at 0x9a03e000, skip the faulting insn ----
         .balign 2048
         .globl  vectors
 vectors:
@@ -78,7 +78,7 @@ exc_handler:
         stp     x2, x3, [sp, #-16]!
         mrs     x0, esr_el1
         mrs     x1, elr_el1
-        movz    x2, #0x8f03, lsl #16
+        movz    x2, #0x9a03, lsl #16
         movk    x2, #0xe000
         ldr     x3, [x2]
         add     x3, x3, #1
