@@ -107,6 +107,20 @@ ExecStart=/bin/sh -c "for f in /sys/class/drm/card*/device/profiling; do [ -e $f
 WantedBy=multi-user.target
 GP
 ln -sf ../gpu-profile.service $R/etc/systemd/system/multi-user.target.wants/gpu-profile.service
+cat > $R/etc/systemd/system/o1s-gpu-devfreq.service <<'GD'
+[Unit]
+Description=Pin Mali-G78 devfreq to the conservative 585 MHz userspace OPP (issue #5)
+After=local-fs.target systemd-udev-settle.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'insmod /usr/local/lib/clk-t2s-acpm-gpu.ko 2>/dev/null || true; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do [ -e /sys/class/devfreq/18500000.gpu/governor ] && break; sleep 1; done; echo userspace > /sys/class/devfreq/18500000.gpu/governor 2>/dev/null; echo 585000000 > /sys/class/devfreq/18500000.gpu/userspace/set_freq 2>/dev/null; true'
+
+[Install]
+WantedBy=multi-user.target
+GD
+ln -sf ../o1s-gpu-devfreq.service $R/etc/systemd/system/multi-user.target.wants/o1s-gpu-devfreq.service
 cat > $R/usr/local/lib/o1s-headless-display <<'WD'
 #!/bin/sh
 # o1s-headless-display: keep the phone headless (SSH only, panel dark) and
