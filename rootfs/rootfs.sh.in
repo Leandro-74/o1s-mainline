@@ -96,12 +96,13 @@ mkdir -p $R/usr/local/lib $R/etc/systemd/system/multi-user.target.wants $R/etc/x
 cat > $R/etc/systemd/system/gpu-profile.service <<'GP'
 [Unit]
 Description=Enable Panfrost fdinfo engine stats for GPU monitoring
-After=systemd-udev-settle.service
+After=systemd-udev-settle.service o1s-gpu-devfreq.service
+Wants=o1s-gpu-devfreq.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c "for f in /sys/class/drm/card*/device/profiling; do [ -e $f ] && echo 1 > $f; done"
+ExecStart=/bin/sh -c "for i in $(seq 1 30); do for f in /sys/class/drm/card*/device/profiling; do [ -e $f ] && echo 1 > $f; done; sleep 1; done; true"
 
 [Install]
 WantedBy=multi-user.target
