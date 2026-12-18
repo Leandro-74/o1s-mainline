@@ -121,6 +121,20 @@ ExecStart=/bin/sh -c 'insmod /usr/local/lib/clk-t2s-acpm-gpu.ko 2>/dev/null || t
 WantedBy=multi-user.target
 GD
 ln -sf ../o1s-gpu-devfreq.service $R/etc/systemd/system/multi-user.target.wants/o1s-gpu-devfreq.service
+cat > $R/etc/systemd/system/zram-setup.service <<'ZR'
+[Unit]
+Description=ZRAM swap (2GiB, lz4)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'echo lz4 > /sys/block/zram0/comp_algorithm; echo 2G > /sys/block/zram0/disksize; mkswap /dev/zram0; swapon -p 100 /dev/zram0'
+
+[Install]
+WantedBy=multi-user.target
+ZR
+ln -sf ../zram-setup.service $R/etc/systemd/system/multi-user.target.wants/zram-setup.service
 cat > $R/usr/local/lib/o1s-headless-display <<'WD'
 #!/bin/sh
 # o1s-headless-display: keep the phone headless (SSH only, panel dark) and
@@ -311,6 +325,8 @@ RestartSec=2
 WantedBy=multi-user.target
 UNIT
 ln -sf ../o1s-headless-display.service $R/etc/systemd/system/multi-user.target.wants/o1s-headless-display.service
+mkdir -p $R/etc/sysctl.d
+printf 'vm.swappiness=100\nvm.page-cluster=0\n' > $R/etc/sysctl.d/99-o1s-perf.conf
 ln -sf /usr/lib/systemd/system/multi-user.target $R/etc/systemd/system/default.target
 for b in /sys/class/backlight/*/brightness; do [ -w "$b" ] && echo 0 > "$b" 2>/dev/null; done
 [ -w /sys/class/vtconsole/vtcon1/bind ] && echo 0 > /sys/class/vtconsole/vtcon1/bind 2>/dev/null
