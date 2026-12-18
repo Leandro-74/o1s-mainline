@@ -100,6 +100,10 @@ cp ../kernel/drivers/regulator-s2dos05/t2s_s2dos05.c drivers/regulator/t2s_s2dos
 cp ../kernel/drivers/s2mpb02-flash/t2s_s2mpb02_torch.c drivers/leds/t2s_s2mpb02_torch.c
 cp ../kernel/drivers/dp-out/t2s_dp_probe.c drivers/gpu/drm/t2s_dp_probe.c
 cp ../kernel/drivers/cpufreq/t2s_acpm_cpufreq.c drivers/cpufreq/t2s_acpm_cpufreq.c
+# The copy above runs after patch application and must win over the stale
+# step-worker cpufreq hunk still embedded in 0100 (see docs/UPSTREAM.md 3.12).
+grep -q T2S_SETTLE_US drivers/cpufreq/t2s_acpm_cpufreq.c || { echo "FATAL: cpufreq v4 driver not installed (settle discipline missing)"; exit 1; }
+if grep -q want_khz drivers/cpufreq/t2s_acpm_cpufreq.c; then echo "FATAL: stale step-worker cpufreq driver installed"; exit 1; fi
 cp ../kernel/drivers/clk/clk-t2s-acpm-gpu.c drivers/clk/clk-t2s-acpm-gpu.c
 cp ../kernel/drivers/max77705-muic/t2s_max77705_muic.c drivers/soc/samsung/t2s_max77705_muic.c
 
