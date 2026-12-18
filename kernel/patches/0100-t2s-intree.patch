@@ -3296,6 +3296,48 @@ index 000000000..283432184
 +
 +MODULE_DESCRIPTION("Exynos2100 DECON0/DPP1 scanout-only DRM driver");
 +MODULE_LICENSE("GPL");
+diff --git a/drivers/gpu/drm/panfrost/panfrost_drv.c b/drivers/gpu/drm/panfrost/panfrost_drv.c
+index 36cc2e67a..7c28836b3 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_drv.c
++++ b/drivers/gpu/drm/panfrost/panfrost_drv.c
+@@ -8,6 +8,7 @@
+ #endif
+ 
+ #include <linux/module.h>
++#include <linux/clk.h>
+ #include <linux/of.h>
+ #include <linux/pagemap.h>
+ #include <linux/platform_device.h>
+@@ -762,6 +763,17 @@ static void panfrost_gpu_show_fdinfo(struct panfrost_device *pfdev,
+ 	 *   job spent on the GPU.
+ 	 */
+ 
++	/* t2s: no devfreq on Exynos2100 (fixed stub clock, real rate is
++	 * firmware-managed); fall back to the nominal clock rate so
++	 * fdinfo consumers (nvtop) show MHz instead of 0 Hz. */
++	unsigned long rate = pfdev->pfdevfreq.fast_rate;
++	unsigned long cur_rate = pfdev->pfdevfreq.current_frequency;
++
++	if (!rate && pfdev->clock)
++		rate = clk_get_rate(pfdev->clock);
++	if (!cur_rate)
++		cur_rate = rate;
++
+ 	for (i = 0; i < NUM_JOB_SLOTS - 1; i++) {
+ 		if (pfdev->profile_mode) {
+ 			drm_printf(p, "drm-engine-%s:\t%llu ns\n",
+@@ -772,9 +784,9 @@ static void panfrost_gpu_show_fdinfo(struct panfrost_device *pfdev,
+ 				   panfrost_priv->engine_usage.cycles[i]);
+ 		}
+ 		drm_printf(p, "drm-maxfreq-%s:\t%lu Hz\n",
+-			   panfrost_engine_names[i], pfdev->pfdevfreq.fast_rate);
++			   panfrost_engine_names[i], rate);
+ 		drm_printf(p, "drm-curfreq-%s:\t%lu Hz\n",
+-			   panfrost_engine_names[i], pfdev->pfdevfreq.current_frequency);
++			   panfrost_engine_names[i], cur_rate);
+ 	}
+ }
+ 
 diff --git a/drivers/gpu/drm/panfrost/panfrost_features.h b/drivers/gpu/drm/panfrost/panfrost_features.h
 index 52f9d69f6..660f7cf37 100644
 --- a/drivers/gpu/drm/panfrost/panfrost_features.h
