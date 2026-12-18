@@ -41,6 +41,14 @@ static bool abox_no_irq;
 module_param_named(no_irq, abox_no_irq, bool, 0644);
 MODULE_PARM_DESC(no_irq, "skip AP IRQ request; poll-drain RX ring in start (diag)");
 
+/* o1s: the hyp-untrap and firmware page-table injection stubs below are
+ * known to hard-wedge the SoC (docs/UPSTREAM.md 2.12/3.11) and are not
+ * needed by the AP-direct RDMA8 path. Gate them off by default; this
+ * deliberately diverges from the verbatim upstream driver copy. */
+static bool abox_allow_fw_hooks;
+module_param_named(allow_fw_hooks, abox_allow_fw_hooks, bool, 0644);
+MODULE_PARM_DESC(allow_fw_hooks, "install hyp-untrap + fw page-table injection stubs in load (known wedge; default off)");
+
 #define ABOX_SRAM_SIZE		0x40000
 #define ABOX_DRAM_MAP_SIZE	0x2800000
 #define ABOX_DRAM_ZERO_SIZE	0x1000000
@@ -800,6 +808,7 @@ static int abox_rproc_load(struct rproc *rproc, const struct firmware *fw)
 		release_firmware(efw);
 	}
 
+	if (abox_allow_fw_hooks) {
 	/* Hyp-trap untrap (vendor abox_core.c, from z3s abox-dsp-boot.c):
 	 * the CA32 boots in EL1 but its SCTLR/TTBR writes trap to EL2
 	 * (HCR.TVM set by LK); the stock EL2 vector at SRAM+0x14 spins
@@ -830,6 +839,7 @@ static int abox_rproc_load(struct rproc *rproc, const struct firmware *fw)
 		abox_stage(abox, 0x92);
 		dev_info(abox->dev, "hyp-untrap stub installed at SRAM 0x10000\n");
 	}
+	} /* if (abox_allow_fw_hooks) */
 
 	/* Zero capture slots (SRAM survives reboot in retention: stale
 	 * words otherwise masquerade as fresh faults). */
@@ -841,6 +851,7 @@ static int abox_rproc_load(struct rproc *rproc, const struct firmware *fw)
 			writel(0, abox->sram + 0x3f100 + j * 4);
 		}
 	}
+	if (abox_allow_fw_hooks) {
 	/* Firmware page-table injection (z3s-proven approach for
 	 * secure/bypass SysMMU): hook builder exit (SRAM 0x3210,
 	 * replacing add sp) with a stub that adds delta 0x0d800000
@@ -867,6 +878,7 @@ static int abox_rproc_load(struct rproc *rproc, const struct firmware *fw)
 		 * re-applies the delta to freshly written descriptors. */
 		writel(0xebff9bb7U, abox->sram + 0x3511c);
 	}
+	} /* if (abox_allow_fw_hooks) */
 
 	wmb();
 	abox_stage(abox, 0x93);
