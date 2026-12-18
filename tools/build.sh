@@ -158,6 +158,11 @@ scripts/kconfig/merge_config.sh -m .config \
 for k in DRM DRM_PANFROST DRM_EXYNOS2100_SCANOUT DRM_UDL EXYNOS_IOMMU; do
   grep -qE "^CONFIG_${k}=y" .config || { echo "FATAL: CONFIG_${k} not enabled"; exit 1; }
 done
+for k in CPU_FREQ CPU_FREQ_GOV_SCHEDUTIL CPU_FREQ_DEFAULT_GOV_SCHEDUTIL CPU_FREQ_GOV_USERSPACE CPU_FREQ_GOV_ONDEMAND MODULES MODULE_UNLOAD; do
+  grep -qE "^CONFIG_${k}=y" .config || { echo "FATAL: CONFIG_${k} not enabled"; exit 1; }
+done
+grep -qE "^CONFIG_CLK_T2S_ACPM_GPU=[ym]$" .config || { echo "FATAL: CONFIG_CLK_T2S_ACPM_GPU not enabled"; exit 1; }
+grep -qE "^CONFIG_DEVFREQ_GOV_USERSPACE=y" .config || { echo "FATAL: CONFIG_DEVFREQ_GOV_USERSPACE not enabled"; exit 1; }
 
 # 10. Compile Image, modules, and o1s DTB
 echo "== Building Image ($(nproc) jobs)"
