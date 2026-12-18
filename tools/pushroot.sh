@@ -23,7 +23,25 @@ while :; do
 done
 echo "[push] stream finished (rc=$rc); phone is extracting, then switch_root"
 for i in $(seq 1 300); do
-  (exec 3<>/dev/tcp/10.21.0.2/22) 2>/dev/null && { echo "[push] sshd is up:  ssh root@10.21.0.2   (try root/root or alarm/alarm)"; exit 0; }
+  (exec 3<>/dev/tcp/10.21.0.2/22) 2>/dev/null && { echo "[push] sshd is up:  ssh root@10.21.0.2   (try root/root or alarm/alarm)"; break; }
   sleep 1
 done
-echo "[push] ssh did not come up in 5 min; check serial and: exec 3<>/dev/tcp/10.21.0.2/2323; echo 'c /rootfs.log' >&3; timeout 3 cat <&3"
+if ! (exec 3<>/dev/tcp/10.21.0.2/22) 2>/dev/null; then
+  echo "[push] ssh did not come up in 5 min; check serial and: exec 3<>/dev/tcp/10.21.0.2/2323; echo 'c /rootfs.log' >&3; timeout 3 cat <&3"
+  exit 1
+fi
+# Push built kernel modules to /usr/local/lib (key-based SSH only, BatchMode;
+# no credentials are stored in this script). Run from the repo root so that
+# artifacts/*.ko are the modules produced by the last tools/build.sh run.
+shopt -s nullglob
+MODS=(artifacts/*.ko)
+if [ ${#MODS[@]} -gt 0 ]; then
+  echo "[push] installing modules: ${MODS[*]}"
+  ssh -o BatchMode=yes root@10.21.0.2 'mkdir -p /usr/local/lib' &&
+    scp -o BatchMode=yes "${MODS[@]}" root@10.21.0.2:/usr/local/lib/ &&
+    ssh -o BatchMode=yes root@10.21.0.2 'systemctl restart o1s-gpu-devfreq.service t2s-cpufreq.service 2>/dev/null; true' ||
+    echo "[push] WARNING: module push failed; install manually with scp to /usr/local/lib/"
+else
+  echo "[push] no artifacts/*.ko found; skipping module push"
+fi
+exit 0
