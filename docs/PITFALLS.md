@@ -22,7 +22,12 @@ Curated lessons and non-obvious hardware/bring-up gotchas on `o1s` (SM-G991B).
 - **Cause:** `tools/build.sh` copies several `kernel/drivers/**` files into the tree after applying patches; the copies win.
 - **Prevention:** Edit the `kernel/drivers/` copy (or remove the copy step for that file) and rebuild; upstream's cpufreq step-worker variant is dead code for exactly this reason (`docs/UPSTREAM.md` 3.7).
 
-## `serial-getty@ttyGS0` blocks DWC3 `device` to `host` role switch
-- **Symptom:** Writing `host` to `/sys/class/usb_role/10e00000.usb-role-switch/role` hangs `__dwc3_set_mode` inside `gserial_free_port`.
-- **Cause:** `serial-getty@ttyGS0.service` holds `/dev/ttyGS0` open, preventing `dwc3_gadget_exit` from tearing down `g_cdc`.
-- **Prevention:** Always stop `serial-getty@ttyGS0.service` before switching USB role from `device` to `host`.
+## `serial-getty@ttyGS0` blocks DWC3 `device` to `host` role switch and deadlocks PID 1 when USB is unplugged
+- **Symptom:** Writing `host` to `/sys/class/usb_role/10e00000.usb-role-switch/role` hangs `__dwc3_set_mode` inside `gserial_free_port`; additionally, booting with USB unplugged leaves `agetty` blocked in `n_tty_write` on `/dev/ttyGS0` while holding an `flock` on `/dev/console`, which deadlocks PID 1 `systemd` on subsequent `systemctl` / TTY operations.
+- **Cause:** `serial-getty@ttyGS0.service` holds `/dev/ttyGS0` open and locks `/dev/console` before a USB host drains the ACM buffer.
+- **Prevention:** Stop `serial-getty@ttyGS0.service` before switching USB role from `device` to `host`, and avoid blocking `/dev/console` with `agetty` on `ttyGS0` when running headless/unplugged.
+
+## Switching DWC3 to `host` while DP-out is active hangs the SoC
+- **Symptom:** Writing `host` to `/sys/class/usb_role/10e00000.usb-role-switch/role` while `t2s-dp-probe` is driving an external monitor immediately hard-hangs the phone (Wi-Fi/SSH drops, requires `Vol- + Power` 8s PMIC reset).
+- **Cause:** DWC3 (`10e00000.usb`) and DisplayPort (`10ab0000.displayport`) share the Exynos 2100 USB3/DP Combo PHY (`0x10c00000` / `0x10ae0000`); reinitializing the PHY for host mode while DP-out holds it stalls the SoC.
+- **Prevention:** Never switch DWC3 to `host` after DP-out has initialized the Combo PHY; use Bluetooth input peripherals alongside external DP displays.
