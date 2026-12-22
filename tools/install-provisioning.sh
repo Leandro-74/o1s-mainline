@@ -33,7 +33,7 @@ ConditionPathExists=/sys/bus/pci/devices/0000:01:00.0
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c 'DEV=/sys/bus/pci/devices/0000:01:00.0; for i in $(seq 1 30); do [ -e "$DEV/driver" ] && break; sleep 1; done; if [ -e "$DEV/driver" ]; then DRV=$(basename "$(readlink "$DEV/driver")"); echo 0000:01:00.0 > "$DEV/driver/unbind" 2>/dev/null || true; sleep 1; echo 0000:01:00.0 > "/sys/bus/pci/drivers/$DRV/bind" 2>/dev/null || true; fi; for d in /sys/bus/platform/drivers/hci_uart/* /sys/bus/serial/drivers/hci_uart/*; do [ -e "$d/driver/unbind" ] || continue; n=$(basename "$d"); echo "$n" > "$d/driver/unbind" 2>/dev/null || true; sleep 1; echo "$n" > "$d/driver/bind" 2>/dev/null || true; done; true'
+ExecStart=/bin/sh -c 'DEV=/sys/bus/pci/devices/0000:01:00.0; if [ -e "$DEV/driver" ]; then DRV=$(basename "$(readlink "$DEV/driver")"); echo 0000:01:00.0 > "$DEV/driver/unbind" 2>/dev/null || true; sleep 1; echo 0000:01:00.0 > "/sys/bus/pci/drivers/$DRV/bind" 2>/dev/null || true; else echo 0000:01:00.0 > /sys/bus/pci/drivers/brcmfmac/bind 2>/dev/null || true; fi; for d in /sys/bus/platform/drivers/hci_uart/* /sys/bus/serial/drivers/hci_uart/*; do [ -e "$d/driver/unbind" ] || continue; n=$(basename "$d"); echo "$n" > "$d/driver/unbind" 2>/dev/null || true; sleep 1; echo "$n" > "$d/driver/bind" 2>/dev/null || true; done; true'
 
 [Install]
 WantedBy=multi-user.target
