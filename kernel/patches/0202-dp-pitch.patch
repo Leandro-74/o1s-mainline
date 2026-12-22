@@ -1,0 +1,78 @@
+--- a/drivers/gpu/drm/exynos2100/exynos2100_scanout.c
++++ b/drivers/gpu/drm/exynos2100/exynos2100_scanout.c
+@@ -35,8 +35,8 @@
+ /* t2s-dp external connector glue (weak: DP driver may be absent) */
+ extern bool t2s_dp_ext_connected(void) __attribute__((weak));
+ extern int t2s_dp_ext_edid(u8 *buf) __attribute__((weak));
+-extern int t2s_dp_ext_modeset(phys_addr_t fb) __attribute__((weak));
+-extern void t2s_dp_ext_set_fb(phys_addr_t fb) __attribute__((weak));
++extern int t2s_dp_ext_modeset(phys_addr_t fb, u32 pitch) __attribute__((weak));
++extern void t2s_dp_ext_set_fb(phys_addr_t fb, u32 pitch) __attribute__((weak));
+ extern void t2s_dp_ext_blank(void) __attribute__((weak));
+ #include <drm/drm_framebuffer.h>
+ #include <drm/drm_gem_atomic_helper.h>
+@@ -105,6 +105,7 @@
+ 	struct delayed_work dp_modeset_work;
+ 	struct hrtimer dp_vbl_timer;
+ 	dma_addr_t dp_fb_phys;
++	u32 dp_fb_pitch;
+ 	void __iomem *decon, *dma;
+ 	void __iomem *dsim;		/* optional: refresh switching */
+ 	int cur_refresh;		/* panel rate currently driven (assumed 60 at boot) */
+@@ -756,11 +757,11 @@
+ 	int ret = -ENODEV;
+ 
+ 	if (t2s_dp_ext_modeset)
+-		ret = t2s_dp_ext_modeset(x->dp_fb_phys);
++		ret = t2s_dp_ext_modeset(x->dp_fb_phys, x->dp_fb_pitch);
+ 	if (!ret)
+ 		x->dp_trained = true;
+-	dev_info(x->drm.dev, "DP ext modeset(work) ret %d fb %pad\n",
+-		 ret, &x->dp_fb_phys);
++	dev_info(x->drm.dev, "DP ext modeset(work) ret %d fb %pad pitch %u\n",
++		 ret, &x->dp_fb_phys, x->dp_fb_pitch);
+ }
+ 
+ static u32 x2100_dp_get_vblank_counter(struct drm_crtc *crtc)
+@@ -825,6 +826,7 @@
+ 	drm_crtc_vblank_get(crtc);
+ 	if (ps && ps->fb) {
+ 		x->dp_fb_phys = drm_fb_dma_get_gem_addr(ps->fb, ps, 0);
++		x->dp_fb_pitch = ps->fb->pitches[0];
+ 		x->dp_trained = false;
+ 		/* Delay past MUIC VDM settling (workqueue context). */
+ 		schedule_delayed_work(&x->dp_modeset_work,
+@@ -899,17 +901,20 @@
+ 	struct x2100 *x = container_of(plane->dev, struct x2100, drm);
+ 	struct drm_framebuffer *fb = ps->fb;
+ 	dma_addr_t addr;
++	u32 pitch;
+ 
+ 	if (!fb)
+ 		return 0;
++	pitch = fb->pitches[0];
+ 	if (fb->format->format != DRM_FORMAT_XRGB8888 ||
+-	    fb->width != 1920 || fb->height != 1080)
++	    fb->width != 1920 || fb->height != 1080 ||
++	    (pitch & 3) || pitch / 4 < 1920 || pitch / 4 > 0xffff)
+ 		return -EINVAL;
+ 	addr = drm_fb_dma_get_gem_addr(fb, ps, 0);
+ 	if ((u64)addr >> 32)
+ 		return -EINVAL;
+-	dev_info(x->drm.dev, "DP ext check fb %ux%u addr %pad\n",
+-		 fb->width, fb->height, &addr);
++	dev_dbg(x->drm.dev, "DP ext check fb %ux%u pitch %u addr %pad\n",
++		fb->width, fb->height, pitch, &addr);
+ 	return 0;
+ }
+ 
+@@ -922,7 +927,8 @@
+ 	 * powered/programmed the block. */
+ 	if (x->dp_trained && plane->state->fb && t2s_dp_ext_set_fb)
+ 		t2s_dp_ext_set_fb(drm_fb_dma_get_gem_addr(plane->state->fb,
+-							  plane->state, 0));
++							  plane->state, 0),
++				  plane->state->fb->pitches[0]);
+ }
+ 
+ static void x2100_dp_plane_atomic_disable(struct drm_plane *plane,

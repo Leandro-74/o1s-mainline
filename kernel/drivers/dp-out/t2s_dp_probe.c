@@ -55,6 +55,7 @@ struct t2s_dp {
 	void __iomem *cmu_dpuf0;
 	void __iomem *sysmmu_d0, *sysmmu_d1;
 	bool fb_full;
+	u32 ext_pitch;
 	void *test_fb;
 	dma_addr_t test_fb_phys;
 	phys_addr_t test_fb_dma_phys;	/* phys for DPP2 BASE (no SysMMU) */
@@ -1238,8 +1239,13 @@ static int t2s_dp_train(struct t2s_dp *dp)
 		ret = t2s_dp_dpcd_write(dp, 0x00102, laneset, 1);
 		if (ret)
 			return ret;
+		u8 cr_mask = (lanes == 1) ? 0x01 : 0x11;
+		u8 eq_mask = (lanes == 1) ? 0x07 : 0x77;
+
 		memset(volt, 0, sizeof(volt));
 		memset(pre, 0, sizeof(pre));
+		laneset[0] = 0x01; /* SET_ANSI_8B10B */
+		t2s_dp_dpcd_write(dp, 0x00108, laneset, 1);
 		for (;;) {
 			u8 mr[2];
 
@@ -1252,7 +1258,7 @@ static int t2s_dp_train(struct t2s_dp *dp)
 					mr[i] |= BIT(5);
 				laneset[i] = (pre[i] << 3) | volt[i] | mr[i];
 			}
-			ret = t2s_dp_dpcd_write(dp, 0x00103, laneset, 2);
+			ret = t2s_dp_dpcd_write(dp, 0x00103, laneset, lanes);
 			if (ret)
 				return ret;
 			if (interval)
@@ -1262,9 +1268,9 @@ static int t2s_dp_train(struct t2s_dp *dp)
 			ret = t2s_dp_dpcd_read(dp, 0x00202, st, 2);
 			if (ret)
 				return ret;
-			if ((st[0] & 0x11) == 0x11)	/* CR done both lanes */
+			if ((st[0] & cr_mask) == cr_mask)
 				break;
-			if (volt[0] >= 3 && volt[1] >= 3 && ++total >= 1)
+			if (volt[0] >= 3 && (lanes == 1 || volt[1] >= 3) && ++total >= 1)
 				break;	/* give up at this rate */
 			ret = t2s_dp_dpcd_read(dp, 0x00206, adj, 2);
 			if (ret)
@@ -1276,7 +1282,7 @@ static int t2s_dp_train(struct t2s_dp *dp)
 			if (++total > 16)
 				break;
 		}
-		if ((st[0] & 0x11) != 0x11) {
+		if ((st[0] & cr_mask) != cr_mask) {
 			dev_info(dp->dev, "train: CR fail rate_code=%d status=%02x %02x\n",
 				 rate_code, st[0], st[1]);
 			goto reduce_rate;
@@ -1303,7 +1309,7 @@ static int t2s_dp_train(struct t2s_dp *dp)
 					mr[i] |= BIT(5);
 				laneset[i] = (pre[i] << 3) | volt[i] | mr[i];
 			}
-			ret = t2s_dp_dpcd_write(dp, 0x00103, laneset, 2);
+			ret = t2s_dp_dpcd_write(dp, 0x00103, laneset, lanes);
 			if (ret)
 				return ret;
 			if (interval)
@@ -1313,8 +1319,8 @@ static int t2s_dp_train(struct t2s_dp *dp)
 			ret = t2s_dp_dpcd_read(dp, 0x00202, st, 3);
 			if (ret)
 				return ret;
-			eq_done = ((st[0] & 0x33) == 0x33) &&
-				  ((st[0] & 0x44) == 0x44) && (st[2] & 1);
+			eq_done = ((st[0] & eq_mask) == eq_mask) &&
+				  (lanes == 1 || (st[2] & 1));
 			dev_info(dp->dev, "train: EQ st=%02x %02x %02x\n",
 				 st[0], st[1], st[2]);
 			if (eq_done)
@@ -1329,7 +1335,7 @@ static int t2s_dp_train(struct t2s_dp *dp)
 			volt[1] = (adj[0] >> 4) & 3;
 			pre[1] = (adj[0] >> 6) & 3;
 		}
-		if ((st[0] & 0x33) == 0x33 && (st[0] & 0x44) == 0x44 && (st[2] & 1)) {
+		if ((st[0] & eq_mask) == eq_mask && (lanes == 1 || (st[2] & 1))) {
 			t2s_dp_set_pattern(dp, 0, 0);
 			laneset[0] = 0x00;
 			t2s_dp_dpcd_write(dp, 0x00102, laneset, 1);
@@ -2364,9 +2370,14 @@ fb_ready:
 			v = size_val;
 		writel(v, dp->dpp2 + t2s_android_dpp2_ch0[i].off);
 	}
-	if (!dp->fb_full) {
-		writel(size_val, dp->dpp2 + 0x10);
-		writel(size_val, dp->dpp2 + 0x410);
+	{
+		u32 stride_px = (dp->ext_pitch >= T2S_DP_W * 4 &&
+				 !(dp->ext_pitch & 3)) ?
+				(dp->ext_pitch / 4) : T2S_DP_W;
+		u32 src_val = (T2S_DP_H << 16) | stride_px;
+
+		writel(src_val, dp->dpp2 + 0x10);
+		writel(src_val, dp->dpp2 + 0x410);
 	}
 	writel((u32)dp->test_fb_dma_phys, dp->dpp2 + 0x40);
 	writel((u32)dp->test_fb_dma_phys, dp->dpp2 + 0x44);
@@ -2762,6 +2773,7 @@ static ssize_t t2s_dp_vidtest_write(struct file *f, const char __user *ubuf,
 	struct t2s_dp *dp = f->private_data;
 	int ret;
 
+	dp->ext_pitch = 0;
 	ret = t2s_dp_video_start(dp, 0);
 	/* Preserve historic vidtest semantics: train failure
 	 * propagates; setup failure still returns len (logged). */
@@ -3270,23 +3282,29 @@ int t2s_dp_ext_edid(u8 *buf)
 }
 EXPORT_SYMBOL_GPL(t2s_dp_ext_edid);
 
-int t2s_dp_ext_modeset(phys_addr_t fb_phys)
+int t2s_dp_ext_modeset(phys_addr_t fb_phys, u32 pitch)
 {
 	if (!t2s_dp_inst)
 		return -ENODEV;
+	t2s_dp_inst->ext_pitch = pitch;
 	return t2s_dp_video_start(t2s_dp_inst, fb_phys);
 }
 EXPORT_SYMBOL_GPL(t2s_dp_ext_modeset);
 
-void t2s_dp_ext_set_fb(phys_addr_t fb_phys)
+void t2s_dp_ext_set_fb(phys_addr_t fb_phys, u32 pitch)
 {
 	struct t2s_dp *dp = t2s_dp_inst;
+	u32 stride_px, src_val;
 
 	if (!dp || !dp->dpp2)
 		return;
-	/* Vendor per-flip: shadow BASE only + per-window SHD latch
+	stride_px = (pitch >= T2S_DP_W * 4 && !(pitch & 3)) ?
+		    (pitch / 4) : T2S_DP_W;
+	src_val = (T2S_DP_H << 16) | stride_px;
+	/* Vendor per-flip: shadow BASE + SRC_SIZE only + per-window SHD latch
 	 * (cur writes + ALL_WIN latch stall DPP2 refetch after
 	 * ~256-540 lines - bisected 2026-12-09). */
+	writel(src_val, dp->dpp2 + 0x410);
 	writel((u32)fb_phys, dp->dpp2 + 0x440);
 	writel((u32)fb_phys, dp->dpp2 + 0x444);
 	t2s_dp_decon2_rmw(dp, D2_SHD_REQ, BIT(0), BIT(0));
@@ -3305,6 +3323,11 @@ EXPORT_SYMBOL_GPL(t2s_dp_ext_blank);
 
 void t2s_dp_ext_hotplug(void)
 {
+	if (t2s_dp_inst) {
+		t2s_dp_edid_cached = false;
+		if (t2s_muic_dp_connected())
+			t2s_dp_mux_on(t2s_dp_inst, -1);
+	}
 	if (x2100_dp_hotplug)
 		x2100_dp_hotplug();
 }
