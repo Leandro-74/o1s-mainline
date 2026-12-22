@@ -80,6 +80,7 @@
 
 /* PD event codes (vendor max77705_pdmsg) */
 #define MUIC_PD_PSRDY		0x01
+#define MUIC_PD_DR_SWAP		0x07
 #define MUIC_PD_SRC_CAP		0x0b
 #define MUIC_PD_ATTENTION	0x11
 
@@ -295,6 +296,8 @@ static void t2s_muic_pd_work(struct work_struct *work)
 				dev_info(&m->i2c->dev, "SRCCAP_REQUEST retry ret %d result=0x%02x\n",
 					 ret, ret ? 0xff : resp[1]);
 			}
+			if (!ret && resp[1] == 0x00)
+				m->contract_done = true;
 		}
 	}
 
@@ -495,9 +498,9 @@ static bool t2s_muic_dispatch(struct t2s_muic *m)
 		if (ev == MUIC_PD_SRC_CAP) {
 			m->src_cap_pending = true;
 			schedule_work(&m->pd_work);
-		} else if (ev == MUIC_PD_PSRDY) {
+		} else if (ev == MUIC_PD_PSRDY || ev == MUIC_PD_DR_SWAP) {
 			m->contract_done = true;
-			dev_info(&m->i2c->dev, "PD CONTRACT established (PS_RDY)\n");
+			dev_info(&m->i2c->dev, "PD CONTRACT established (ev=0x%02x)\n", ev);
 			schedule_work(&m->pd_work);
 		} else if (ev == MUIC_PD_ATTENTION) {
 			schedule_work(&m->attn_work);
