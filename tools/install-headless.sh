@@ -72,7 +72,11 @@ find_dp() {
   # is only certain when the driver has read a non-empty EDID.
   for c in /sys/class/drm/card*-DP-*; do
     [ -e "$c/edid" ] || continue
-    sz=$(stat -c %s "$c/edid" 2>/dev/null || echo 0)
+    sz=$(wc -c < "$c/edid" 2>/dev/null || echo 0)
+    if [ "$sz" -eq 0 ] && [ -w "$c/status" ]; then
+      echo detect > "$c/status" 2>/dev/null || true
+      sz=$(wc -c < "$c/edid" 2>/dev/null || echo 0)
+    fi
     if [ "$sz" -gt 0 ]; then
       DP_PATH=$c
       DP_NAME=$(conn_name "$c")
@@ -140,9 +144,9 @@ for off in (54, 72, 90, 108):
         pclk = struct.unpack("<H", d[0:2])[0] * 10000
         if pclk:
             hact = d[2] | ((d[4] & 0xF0) << 4)
-            hblank = d[3] | ((d[4] & 0x0F) << 4)
+            hblank = d[3] | ((d[4] & 0x0F) << 8)
             vact = d[5] | ((d[7] & 0xF0) << 4)
-            vblank = d[6] | ((d[7] & 0x0F) << 4)
+            vblank = d[6] | ((d[7] & 0x0F) << 8)
             rate = pclk / float((hact + hblank) * (vact + vblank))
             mode = (hact, vact, rate)
 
@@ -189,11 +193,11 @@ while true; do
       retry=0
     else
       retry=$((retry + 1))
-      if [ "$connected" = 0 ] || [ "$retry" -ge 15 ]; then
+      if [ "$connected" = 0 ] || [ "$retry" -ge 60 ]; then
         prepare_display_config
         set_autologin
         blank_internal_panel
-        systemctl start gdm || true
+        systemctl start --no-block gdm || true
         connected=1
         retry=0
         ( sleep 2; blank_internal_panel; sleep 3; blank_internal_panel
@@ -204,7 +208,7 @@ while true; do
     connected=0
     retry=0
     if systemctl is-active --quiet gdm; then
-      systemctl stop gdm || true
+      systemctl stop --no-block gdm || true
       clear_autologin
     fi
     blank_internal_panel
