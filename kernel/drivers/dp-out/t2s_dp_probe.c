@@ -2027,11 +2027,14 @@ static void t2s_dp_vidcfg_p2(struct t2s_dp *dp)
 {
 	u32 ls_clk = t2s_dp_ls_clk(dp);
 	u32 stream_clk = 148142;
+	u32 lanes = readl(dp->ctrl + 0x10);
 	u64 tu_off, tu_on;
 	u32 int_off, frac_off, int_on, frac_on, thr;
 
+	if (!lanes || lanes > 4)
+		lanes = 2;
 	tu_off = ((u64)stream_clk * 24 * 32 * 10000000000ULL) /
-		 (2ULL * ls_clk * 8);
+		 ((u64)lanes * ls_clk * 8);
 	tu_on = tu_off * 1000 / 976;
 	int_off = tu_off / 10000000000ULL;
 	frac_off = (tu_off - (u64)int_off * 10000000000ULL) / 10;
