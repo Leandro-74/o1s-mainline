@@ -5,6 +5,7 @@
 #   * NetworkManager unmanaged usb0 (USB recovery path stays ours)
 #   * logind HandlePowerKey=suspend drop-in
 #   * gpu-profile.service (Panfrost profiling) + zram-setup.service/sysctls
+#   * serial-getty@ttyGS0 wait-cr drop-in (avoids PID 1 deadlock when unplugged)
 # Existing native-ext4 installs have no in-place rootfs provisioning pass
 # (rootfs.sh.in exits early on ROOTBOOT), so the units are written here
 # directly. The remaining units (GPU devfreq pin, cpufreq, audio, NFC)
@@ -21,8 +22,17 @@ fail() { echo "install-provisioning: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || fail "run as root (sudo $0)"
 
 mkdir -p /etc/systemd/system/multi-user.target.wants \
+         /etc/systemd/system/serial-getty@ttyGS0.service.d \
          /etc/NetworkManager/conf.d \
          /etc/systemd/logind.conf.d
+
+cat > /etc/systemd/system/serial-getty@ttyGS0.service.d/10-o1s-wait-cr.conf <<'GS'
+[Service]
+Type=simple
+TTYReset=no
+ExecStart=
+ExecStart=-/usr/bin/agetty --wait-cr --noreset --noclear --keep-baud 115200,57600,38400,9600 - ${TERM}
+GS
 
 cat > /etc/systemd/system/o1s-wireless-rebind.service <<'WR'
 [Unit]

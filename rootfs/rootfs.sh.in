@@ -75,6 +75,14 @@ NET
 : > $R/etc/fstab
 mkdir -p $R/etc/systemd/system/getty.target.wants $R/etc/systemd/system/multi-user.target.wants
 ln -sf /usr/lib/systemd/system/serial-getty@.service $R/etc/systemd/system/getty.target.wants/serial-getty@ttyGS0.service
+mkdir -p $R/etc/systemd/system/serial-getty@ttyGS0.service.d
+cat > $R/etc/systemd/system/serial-getty@ttyGS0.service.d/10-o1s-wait-cr.conf <<'GS'
+[Service]
+Type=simple
+TTYReset=no
+ExecStart=
+ExecStart=-/usr/bin/agetty --wait-cr --noreset --noclear --keep-baud 115200,57600,38400,9600 - ${TERM}
+GS
 ln -sf /usr/lib/systemd/system/sshd.service $R/etc/systemd/system/multi-user.target.wants/sshd.service
 ln -sf /usr/lib/systemd/system/systemd-networkd.service $R/etc/systemd/system/multi-user.target.wants/systemd-networkd.service
 mkdir -p $R/etc/ssh/sshd_config.d
