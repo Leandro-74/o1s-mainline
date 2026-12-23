@@ -1,0 +1,57 @@
+--- a/drivers/gpu/drm/exynos2100/exynos2100_scanout.c
++++ b/drivers/gpu/drm/exynos2100/exynos2100_scanout.c
+@@ -11,6 +11,7 @@
+  *    readable at DMA + 0x400.
+  */
+ #include <linux/delay.h>
++#include <linux/dma-mapping.h>
+ #include <linux/interrupt.h>
+ #include <linux/io.h>
+ #include <linux/ktime.h>
+@@ -1080,19 +1081,34 @@
+ 	x->boot_base = readl(x->dma + DMA_BASEADDR_Y8);
+ 	x->boot_size = readl(x->dma + DMA_SRC_SIZE);
+ 	{
+-		u32 bw = (x->boot_size & 0xffff) * 4;
+-		u32 bh = x->boot_size >> 16;
+-
+-		x->boot_bytes = (size_t)bw * bh;
+-		if (bw >= (u32)W * 4 && bh >= (u32)H &&
+-		    x->boot_bytes <= 16 * 1024 * 1024) {
+-			x->boot_map = ioremap(x->boot_base, x->boot_bytes);
+-			if (!x->boot_map)
+-				dev_warn(dev, "boot fb map failed, no blanking\n");
+-			else
+-				dev_info(dev, "boot fb blanking ready: %08x %zu bytes\n",
+-					 x->boot_base, x->boot_bytes);
++		dma_addr_t blank_dma;
++		void *blank_cpu = dmam_alloc_coherent(dev, (size_t)W * H * 4,
++						      &blank_dma, GFP_KERNEL);
++
++		if (blank_cpu && !(blank_dma >> 32)) {
++			memset(blank_cpu, 0, (size_t)W * H * 4);
++			x->boot_base = (u32)blank_dma;
++			x->boot_size = (H << 16) | W;
++			writel(x->boot_base, x->dma + DMA_BASEADDR_Y8);
++			writel(x->boot_size, x->dma + DMA_SRC_SIZE);
++			writel(BIT(SCANOUT_WIN), x->decon + SHD_REG_UP_REQ);
++			dev_info(dev, "dedicated blank fb reserved: %08x %u bytes\n",
++				 x->boot_base, W * H * 4);
++		} else {
++			u32 bw = (x->boot_size & 0xffff) * 4;
++			u32 bh = x->boot_size >> 16;
++
++			x->boot_bytes = (size_t)bw * bh;
++			if (bw >= (u32)W * 4 && bh >= (u32)H &&
++			    x->boot_bytes <= 16 * 1024 * 1024) {
++				x->boot_map = ioremap(x->boot_base, x->boot_bytes);
++				if (!x->boot_map)
++					dev_warn(dev, "boot fb map failed, no blanking\n");
++				else
++					dev_info(dev, "boot fb blanking ready: %08x %zu bytes\n",
++						 x->boot_base, x->boot_bytes);
++			}
+ 		}
+ 	}
+ 
+ 	ret = drmm_mode_config_init(&x->drm);
