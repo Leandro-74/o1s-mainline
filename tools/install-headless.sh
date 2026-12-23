@@ -132,9 +132,9 @@ for off in (54, 72, 90, 108):
     d = data[off:off + 18]
     if len(d) < 18:
         continue
-    if d[0] == 0 and d[1] == 0 and d[3] == 0:
-        tag = d[4]
-        text = d[5:18].split(b"\x00")[0].decode("ascii", "ignore").strip()
+    if d[0] == 0 and d[1] == 0 and d[2] == 0:
+        tag = d[3]
+        text = d[5:18].split(b"\x00")[0].split(b"\n")[0].decode("ascii", "ignore").strip()
         if tag == 0xFC and text:
             product = text
         elif tag == 0xFF and text:
